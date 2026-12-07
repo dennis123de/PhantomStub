@@ -1,0 +1,9 @@
+build/
+*.o
+*.a
+*.so
+*.exe
+*.zip
+evidence_*.tar.gz
+.DS_Store
+*.swp

@@ -1,0 +1,45 @@
+# PhantomStub Makefile
+# Targets: host, host-test, qnx-aarch64le, qnx-x86_64, clean
+
+CC_HOST ?= gcc
+QCC     ?= qcc
+
+CFLAGS_COMMON := -std=c11 -Wall -Wextra -Werror -pedantic -Iinclude -Ithird_party/cjson
+CFLAGS_HOST   := $(CFLAGS_COMMON) -O2 -DPHANTOMSTUB_HOST=1
+CFLAGS_QNX    := -lang-c -std=c11 -Wall -Wextra -Werror -Iinclude -Ithird_party/cjson -O2 -DPHANTOMSTUB_QNX=1
+
+BUILD_DIR := build
+
+CORE_SRCS := $(wildcard src/core/*.c)
+MOCK_SRCS := $(wildcard src/host_mock/*.c)
+QNX_SRCS  := $(wildcard src/qnx/*.c)
+CLI_SRCS  := $(wildcard src/cli/*.c)
+CJSON_SRCS := $(wildcard third_party/cjson/*.c)
+
+HOST_LIB_SRCS := $(CORE_SRCS) $(MOCK_SRCS) $(CJSON_SRCS)
+QNX_LIB_SRCS  := $(CORE_SRCS) $(QNX_SRCS) $(CJSON_SRCS)
+
+TEST_SRCS := $(wildcard tests/unit/*.c)
+
+.PHONY: all host host-test qnx-aarch64le qnx-x86_64 clean
+
+all: host
+
+$(BUILD_DIR):
+	@mkdir -p $(BUILD_DIR)
+
+host: $(BUILD_DIR)
+	$(CC_HOST) $(CFLAGS_HOST) $(HOST_LIB_SRCS) $(CLI_SRCS) -o $(BUILD_DIR)/phantomstub -lm
+
+host-test: $(BUILD_DIR)
+	$(CC_HOST) $(CFLAGS_HOST) $(HOST_LIB_SRCS) $(TEST_SRCS) -o $(BUILD_DIR)/phantomstub_tests -lm
+	./$(BUILD_DIR)/phantomstub_tests
+
+qnx-aarch64le: $(BUILD_DIR)
+	$(QCC) -Vgcc_ntoaarch64le $(CFLAGS_QNX) $(QNX_LIB_SRCS) $(CLI_SRCS) -o $(BUILD_DIR)/phantomstub_aarch64le -lm
+
+qnx-x86_64: $(BUILD_DIR)
+	$(QCC) -Vgcc_ntox86_64 $(CFLAGS_QNX) $(QNX_LIB_SRCS) $(CLI_SRCS) -o $(BUILD_DIR)/phantomstub_x86_64 -lm
+
+clean:
+	rm -rf $(BUILD_DIR)

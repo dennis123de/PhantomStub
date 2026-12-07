@@ -1,0 +1,6 @@
+{
+  "name": "example_scenario",
+  "seed": 12345,
+  "events": [],
+  "comment": "Placeholder scenario; format will be defined in Issue #27"
+}

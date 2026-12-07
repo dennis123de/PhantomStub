@@ -1,0 +1,6 @@
+{
+  "name": "example_imu",
+  "path": "/dev/imu0",
+  "update_rate_hz": 100,
+  "comment": "Placeholder spec; schema v1 will be defined in Issue #6"
+}

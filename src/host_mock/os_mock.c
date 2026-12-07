@@ -1,0 +1,12 @@
+#include "phantomstub/os.h"
+
+static uint64_t g_mock_now_ns = 0U;
+
+uint64_t ps_os_now_ns(void) {
+    return g_mock_now_ns;
+}
+
+ps_err_t ps_os_sleep_ms(uint32_t ms) {
+    g_mock_now_ns += (uint64_t)ms * 1000000ULL;
+    return PS_OK;
+}
