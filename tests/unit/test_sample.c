@@ -42,10 +42,27 @@ static int test_log_level_filtering(void) {
     return 0;
 }
 
+static int test_os_mock_clock(void) {
+    ps_os_mock_set_now_ns(1234567890ULL);
+    PS_ASSERT(ps_os_now_ns() == 1234567890ULL);
+    ps_os_mock_set_now_ns(0ULL);
+    PS_ASSERT(ps_os_now_ns() == 0ULL);
+    return 0;
+}
+
+static int test_os_mock_sleep_advances_time(void) {
+    ps_os_mock_set_now_ns(1000000000ULL); /* 1 second */
+    PS_ASSERT_EQ_INT(ps_os_sleep_ms(10U), PS_OK);
+    PS_ASSERT(ps_os_now_ns() == 1000000000ULL + 10000000ULL); /* +10 ms */
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
     PS_RUN_TEST(test_error_strings_human_readable);
     PS_RUN_TEST(test_log_level_filtering);
+    PS_RUN_TEST(test_os_mock_clock);
+    PS_RUN_TEST(test_os_mock_sleep_advances_time);
     PS_TEST_SUMMARY();
 }
