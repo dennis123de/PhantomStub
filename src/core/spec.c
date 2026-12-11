@@ -80,7 +80,7 @@ static ps_err_t read_file(const char *filename, char **out_buf, size_t *out_len)
 /* Copy a cJSON string value into a freshly allocated buffer.
  * Returns PS_OK, PS_ERR_NOMEM on allocation failure, or PS_ERR_INVALID_ARG
  * if the item is not a string or is NULL. */
-static ps_err_t copy_string(const cJSON *item, char **out_str) {
+static ps_err_t copy_string(const cJSON *item, const char **out_str) {
     if (item == NULL || !cJSON_IsString(item)) {
         return PS_ERR_INVALID_ARG;
     }
