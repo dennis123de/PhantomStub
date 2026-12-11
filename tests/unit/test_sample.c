@@ -1,3 +1,4 @@
+#include <string.h>
 #include "test_harness.h"
 #include "phantomstub/phantomstub.h"
 
@@ -17,8 +18,34 @@ static int test_mock_os_sleep(void) {
     return 0;
 }
 
+static int test_error_strings_human_readable(void) {
+    PS_ASSERT(strcmp(ps_err_str(PS_OK), "ok") == 0);
+    PS_ASSERT(strcmp(ps_err_str(PS_ERR_INVALID_ARG), "invalid argument") == 0);
+    PS_ASSERT(strcmp(ps_err_str(PS_ERR_NOMEM), "out of memory") == 0);
+    PS_ASSERT(strcmp(ps_err_str(PS_ERR_IO), "i/o error") == 0);
+    PS_ASSERT(strcmp(ps_err_str(PS_ERR_PARSE), "parse error") == 0);
+    PS_ASSERT(strcmp(ps_err_str(PS_ERR_NOT_FOUND), "not found") == 0);
+    PS_ASSERT(strcmp(ps_err_str(PS_ERR_UNSUPPORTED), "unsupported") == 0);
+    PS_ASSERT(strcmp(ps_err_str(PS_ERR_TIMEOUT), "timeout") == 0);
+    PS_ASSERT(strcmp(ps_err_str(PS_ERR_STATE), "invalid state") == 0);
+    PS_ASSERT(strcmp(ps_err_str((ps_err_t)-99), "unknown error") == 0);
+    return 0;
+}
+
+static int test_log_level_filtering(void) {
+    PS_ASSERT(ps_log_get_level() == PS_LOG_INFO);
+    ps_log_set_level(PS_LOG_ERROR);
+    PS_ASSERT(ps_log_get_level() == PS_LOG_ERROR);
+    ps_log_set_level(PS_LOG_DEBUG);
+    PS_ASSERT(ps_log_get_level() == PS_LOG_DEBUG);
+    ps_log_set_level(PS_LOG_INFO);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
+    PS_RUN_TEST(test_error_strings_human_readable);
+    PS_RUN_TEST(test_log_level_filtering);
     PS_TEST_SUMMARY();
 }
