@@ -81,8 +81,8 @@ static ps_err_t read_file(const char *filename, char **out_buf, size_t *out_len)
 /* Copy a cJSON string value into a freshly allocated buffer.
  * Returns PS_OK, PS_ERR_NOMEM on allocation failure, or PS_ERR_INVALID_ARG
  * if the item is not a string or is NULL. */
-static ps_err_t copy_string(const cJSON *item, char **out_str) {
-    if (item == NULL || !cJSON_IsString(item)) {
+static ps_err_t copy_string(const cJSON *item, const char **out_str) {
+    if (item == NULL || !cJSON_IsString(item) || out_str == NULL) {
         return PS_ERR_INVALID_ARG;
     }
     const char *val = cJSON_GetStringValue(item);
@@ -121,6 +121,7 @@ static ps_err_t parse_kind(const cJSON *item, ps_device_kind_t *out_kind) {
 
 /* Validate that a string field is non-empty. */
 static ps_err_t validate_non_empty(const char *str, const char *field_name) {
+    (void)field_name;
     if (str == NULL || str[0] == '\0') {
         return PS_ERR_SPEC_INVALID_PATH;  /* reuse for any empty required string */
     }
