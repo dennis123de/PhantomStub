@@ -22,4 +22,9 @@ typedef struct {
 ps_err_t ps_spec_init(ps_device_spec_t *spec);
 void ps_spec_free(ps_device_spec_t *spec);
 
+/* Load a device spec from a JSON file, populating spec.
+ * Returns PS_OK on success, PS_ERR_PARSE on invalid JSON or invalid fields,
+ * PS_ERR_IO if the file cannot be read. */
+ps_err_t ps_spec_load(const char *filename, ps_device_spec_t *spec);
+
 #endif /* PHANTOMSTUB_SPEC_H */
