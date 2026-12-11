@@ -21,9 +21,17 @@ QNX_LIB_SRCS  := $(CORE_SRCS) $(QNX_SRCS) $(CJSON_SRCS)
 
 TEST_SRCS := $(wildcard tests/unit/*.c)
 
-.PHONY: all host host-test qnx-aarch64le qnx-x86_64 clean
+.PHONY: all host host-test qnx-aarch64le qnx-x86_64 clean help
 
 all: host
+
+help:
+	@echo "PhantomStub build targets:"
+	@echo "  host            Build CLI stub for Linux host (gcc, -std=c11)"
+	@echo "  host-test       Build and run unit tests on Linux host"
+	@echo "  qnx-aarch64le   Cross-compile for QNX SDP 8.0 aarch64le (qcc)"
+	@echo "  qnx-x86_64      Cross-compile for QNX SDP 8.0 x86_64 (qcc)"
+	@echo "  clean           Remove build directory"
 
 $(BUILD_DIR):
 	@mkdir -p $(BUILD_DIR)
