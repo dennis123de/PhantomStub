@@ -1,5 +1,5 @@
 #include "phantomstub/spec.h"
-#include "cJSON/cJSON.h"
+#include "cJSON.h"
 
 #include <stdio.h>
 #include <stdlib.h>
