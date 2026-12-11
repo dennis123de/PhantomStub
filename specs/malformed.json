@@ -1,0 +1,4 @@
+{
+  "name": "malformed_spec",
+  "path": "/dev/bad"
+  "update_rate_hz": 100
