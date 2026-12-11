@@ -16,6 +16,10 @@ const char *ps_err_str(ps_err_t err) {
         case PS_ERR_UNSUPPORTED: return "unsupported";
         case PS_ERR_TIMEOUT:     return "timeout";
         case PS_ERR_STATE:       return "invalid state";
+        case PS_ERR_SPEC_MISSING_FIELD: return "spec missing field";
+        case PS_ERR_SPEC_INVALID_KIND: return "spec invalid kind";
+        case PS_ERR_SPEC_INVALID_PATH: return "spec invalid path";
+        case PS_ERR_SPEC_INVALID_BEHAVIOR: return "spec invalid behavior";
         default:                 return "unknown error";
     }
 }
