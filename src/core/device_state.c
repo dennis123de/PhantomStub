@@ -2,6 +2,8 @@
 
 #include "phantomstub/log.h"
 
+#include <stddef.h>
+
 static int is_valid_state(ps_device_state_t state) {
     switch (state) {
         case PS_DEVICE_STATE_INIT:
