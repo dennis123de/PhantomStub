@@ -4,5 +4,11 @@
   "kind": "resmgr",
   "update_rate_hz": 100,
   "behavior": "sine",
+  "behavior_config": {
+    "amplitude": 1.5,
+    "frequency_hz": 2.0,
+    "offset": 0.0,
+    "period_sec": 1.0
+  },
   "comment": "Three-axis inertial measurement unit"
 }

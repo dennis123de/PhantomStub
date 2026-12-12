@@ -4,5 +4,11 @@
   "kind": "resmgr",
   "update_rate_hz": 1,
   "behavior": "ramp",
+  "behavior_config": {
+    "amplitude": 4.0,
+    "frequency_hz": 1.0,
+    "offset": 20.0,
+    "period_sec": 60.0
+  },
   "comment": "Slowly changing ambient temperature sensor"
 }

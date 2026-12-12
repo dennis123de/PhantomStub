@@ -1,3 +1,4 @@
+#include <math.h>
 #include <string.h>
 #include "test_harness.h"
 #include "phantomstub/phantomstub.h"
@@ -54,6 +55,109 @@ static int test_os_mock_sleep_advances_time(void) {
     ps_os_mock_set_now_ns(1000000000ULL); /* 1 second */
     PS_ASSERT_EQ_INT(ps_os_sleep_ms(10U), PS_OK);
     PS_ASSERT(ps_os_now_ns() == 1000000000ULL + 10000000ULL); /* +10 ms */
+    return 0;
+}
+
+static int assert_behavior_sample(ps_behavior_t *behavior, double t_sec,
+                                  double expected) {
+    double first;
+    double second;
+
+    PS_ASSERT_EQ_INT(ps_behavior_sample(behavior, t_sec, &first), PS_OK);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(behavior, t_sec, &second), PS_OK);
+    PS_ASSERT(fabs(first - expected) < 1e-12);
+    PS_ASSERT(memcmp(&first, &second, sizeof(first)) == 0);
+    return 0;
+}
+
+static int test_behavior_sources(void) {
+    ps_behavior_config_t config;
+    ps_behavior_t behavior;
+    double sample;
+
+    PS_ASSERT_EQ_INT(ps_behavior_config_init(&config), PS_OK);
+    PS_ASSERT(config.amplitude == 1.0);
+    PS_ASSERT(config.frequency_hz == 1.0);
+    PS_ASSERT(config.offset == 0.0);
+    PS_ASSERT(config.period_sec == 1.0);
+    PS_ASSERT_EQ_INT(ps_behavior_init(&behavior, PS_BEHAVIOR_CONSTANT), PS_OK);
+    PS_ASSERT_EQ_INT(assert_behavior_sample(&behavior, 12.5, 0.0), 0);
+
+    config.amplitude = 2.0;
+    config.offset = 3.5;
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior, PS_BEHAVIOR_CONSTANT,
+                                             &config),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(assert_behavior_sample(&behavior, 2.0, 3.5), 0);
+
+    config.amplitude = 8.0;
+    config.offset = -2.0;
+    config.period_sec = 4.0;
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior, PS_BEHAVIOR_RAMP,
+                                             &config),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(assert_behavior_sample(&behavior, 0.0, -2.0), 0);
+    PS_ASSERT_EQ_INT(assert_behavior_sample(&behavior, 1.0, 0.0), 0);
+    PS_ASSERT_EQ_INT(assert_behavior_sample(&behavior, 5.0, 0.0), 0);
+
+    config.amplitude = 2.0;
+    config.frequency_hz = 0.25;
+    config.offset = 1.0;
+    config.period_sec = 4.0;
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior, PS_BEHAVIOR_SINE,
+                                             &config),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(assert_behavior_sample(&behavior, 1.0, 3.0), 0);
+    PS_ASSERT_EQ_INT(assert_behavior_sample(&behavior, 3.0, -1.0), 0);
+
+    config.amplitude = 5.0;
+    config.offset = -1.0;
+    config.period_sec = 2.0;
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior, PS_BEHAVIOR_STEP,
+                                             &config),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(assert_behavior_sample(&behavior, 1.999, -1.0), 0);
+    PS_ASSERT_EQ_INT(assert_behavior_sample(&behavior, 2.0, 4.0), 0);
+
+    PS_ASSERT_EQ_INT(ps_behavior_kind_parse("constant", &behavior.kind), PS_OK);
+    PS_ASSERT_EQ_INT(behavior.kind, PS_BEHAVIOR_CONSTANT);
+    PS_ASSERT_EQ_INT(ps_behavior_kind_parse("not-a-source", &behavior.kind),
+                     PS_ERR_SPEC_INVALID_BEHAVIOR);
+    PS_ASSERT_EQ_INT(ps_behavior_kind_parse(NULL, &behavior.kind),
+                     PS_ERR_INVALID_ARG);
+
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior, PS_BEHAVIOR_SCRIPTED,
+                                             &config),
+                     PS_ERR_UNSUPPORTED);
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior,
+                                             (ps_behavior_kind_t)99, &config),
+                     PS_ERR_INVALID_ARG);
+    config.frequency_hz = 0.0;
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior, PS_BEHAVIOR_SINE,
+                                             &config), PS_ERR_INVALID_ARG);
+    config.frequency_hz = 1.0;
+    config.period_sec = 0.0;
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior, PS_BEHAVIOR_RAMP,
+                                             &config), PS_ERR_INVALID_ARG);
+    config.period_sec = 1.0;
+    config.offset = INFINITY;
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior, PS_BEHAVIOR_CONSTANT,
+                                             &config), PS_ERR_INVALID_ARG);
+
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 0.0, &sample), PS_ERR_STATE);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(NULL, 0.0, &sample), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_behavior_init(&behavior, PS_BEHAVIOR_CONSTANT), PS_OK);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, NAN, &sample),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 0.0, NULL),
+                     PS_ERR_INVALID_ARG);
+    ps_behavior_free(&behavior);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 0.0, &sample), PS_ERR_STATE);
+    ps_behavior_free(&behavior);
+    ps_behavior_free(NULL);
+    PS_ASSERT_EQ_INT(ps_behavior_config_init(NULL), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_behavior_init(NULL, PS_BEHAVIOR_CONSTANT),
+                     PS_ERR_INVALID_ARG);
     return 0;
 }
 
@@ -137,18 +241,22 @@ static int test_spec_load_examples(void) {
         ps_device_kind_t kind;
         int update_rate_hz;
         const char *behavior;
+        double amplitude;
+        double frequency_hz;
+        double offset;
+        double period_sec;
     } example_spec_t;
     static const example_spec_t examples[] = {
         {"specs/example_imu.json", "example_imu", "/dev/imu0",
-         PS_DEVICE_KIND_RESMGR, 100, NULL},
+         PS_DEVICE_KIND_RESMGR, 100, NULL, 1.0, 1.0, 0.0, 1.0},
         {"specs/imu.json", "imu_sensor", "/dev/imu0", PS_DEVICE_KIND_RESMGR,
-         100, "sine"},
+         100, "sine", 1.5, 2.0, 0.0, 1.0},
         {"specs/temp_sensor.json", "temperature_sensor", "/dev/temperature0",
-         PS_DEVICE_KIND_RESMGR, 1, "ramp"},
+         PS_DEVICE_KIND_RESMGR, 1, "ramp", 4.0, 1.0, 20.0, 60.0},
         {"specs/pressure_sensor.json", "pressure_sensor", "/dev/pressure0",
-         PS_DEVICE_KIND_RESMGR, 10, "sine"},
+         PS_DEVICE_KIND_RESMGR, 10, "sine", 5.0, 0.25, 101.3, 4.0},
         {"specs/virtual_service.json", "virtual_ipc_service", "/proxy/service",
-         PS_DEVICE_KIND_IPC, 0, NULL},
+         PS_DEVICE_KIND_IPC, 0, NULL, 1.0, 1.0, 0.0, 1.0},
     };
     size_t i;
     for (i = 0; i < sizeof(examples) / sizeof(examples[0]); i++) {
@@ -169,7 +277,15 @@ static int test_spec_load_examples(void) {
                       strcmp(spec.path, examples[i].path) == 0 &&
                       spec.kind == examples[i].kind &&
                       spec.update_rate_hz == examples[i].update_rate_hz &&
-                      behavior_matches;
+                      behavior_matches &&
+                      fabs(spec.behavior_config.amplitude -
+                           examples[i].amplitude) < 1e-12 &&
+                      fabs(spec.behavior_config.frequency_hz -
+                           examples[i].frequency_hz) < 1e-12 &&
+                      fabs(spec.behavior_config.offset -
+                           examples[i].offset) < 1e-12 &&
+                      fabs(spec.behavior_config.period_sec -
+                           examples[i].period_sec) < 1e-12;
         ps_spec_free(&spec);
         PS_ASSERT(matches);
     }
@@ -216,6 +332,23 @@ static int test_spec_load_invalid_behavior(void) {
     return 0;
 }
 
+static int test_spec_load_invalid_behavior_configs(void) {
+    static const char *filenames[] = {
+        "specs/invalid_behavior_frequency.json",
+        "specs/invalid_behavior_frequency_type.json",
+        "specs/invalid_behavior_period.json",
+        "specs/invalid_behavior_period_type.json",
+    };
+    size_t i;
+    for (i = 0; i < sizeof(filenames) / sizeof(filenames[0]); i++) {
+        ps_device_spec_t spec;
+        PS_ASSERT_EQ_INT(ps_spec_load(filenames[i], &spec),
+                         PS_ERR_SPEC_INVALID_BEHAVIOR);
+        ps_spec_free(&spec);
+    }
+    return 0;
+}
+
 static int test_spec_load_missing_file(void) {
     ps_device_spec_t spec;
     PS_ASSERT_EQ_INT(ps_spec_load("specs/does_not_exist.json", &spec), PS_ERR_IO);
@@ -230,6 +363,7 @@ int main(void) {
     PS_RUN_TEST(test_log_level_filtering);
     PS_RUN_TEST(test_os_mock_clock);
     PS_RUN_TEST(test_os_mock_sleep_advances_time);
+    PS_RUN_TEST(test_behavior_sources);
     PS_RUN_TEST(test_device_state_machine);
     PS_RUN_TEST(test_spec_load_examples);
     PS_RUN_TEST(test_spec_load_missing_name);
@@ -237,6 +371,7 @@ int main(void) {
     PS_RUN_TEST(test_spec_load_invalid_kind);
     PS_RUN_TEST(test_spec_load_negative_rate);
     PS_RUN_TEST(test_spec_load_invalid_behavior);
+    PS_RUN_TEST(test_spec_load_invalid_behavior_configs);
     PS_RUN_TEST(test_spec_load_missing_file);
     PS_TEST_SUMMARY();
 }
