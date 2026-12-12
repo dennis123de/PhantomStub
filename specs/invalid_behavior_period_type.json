@@ -1,0 +1,8 @@
+{
+  "name": "invalid_period_type",
+  "path": "/dev/invalid-period-type",
+  "behavior": "step",
+  "behavior_config": {
+    "period_sec": "soon"
+  }
+}

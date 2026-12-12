@@ -13,11 +13,25 @@ typedef enum {
 } ps_behavior_kind_t;
 
 typedef struct {
+    double amplitude;
+    double frequency_hz;
+    double offset;
+    double period_sec;
+} ps_behavior_config_t;
+
+typedef struct {
     ps_behavior_kind_t kind;
-    double value;
+    ps_behavior_config_t config;
+    int initialized;
 } ps_behavior_t;
 
+ps_err_t ps_behavior_config_init(ps_behavior_config_t *config);
+ps_err_t ps_behavior_kind_parse(const char *name, ps_behavior_kind_t *out_kind);
 ps_err_t ps_behavior_init(ps_behavior_t *beh, ps_behavior_kind_t kind);
-double ps_behavior_sample(ps_behavior_t *beh, double t_sec);
+ps_err_t ps_behavior_init_config(ps_behavior_t *beh, ps_behavior_kind_t kind,
+                                 const ps_behavior_config_t *config);
+ps_err_t ps_behavior_sample(const ps_behavior_t *beh, double t_sec,
+                            double *out_value);
+void ps_behavior_free(ps_behavior_t *beh);
 
 #endif /* PHANTOMSTUB_BEHAVIOR_H */

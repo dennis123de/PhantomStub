@@ -1,6 +1,7 @@
 #ifndef PHANTOMSTUB_SPEC_H
 #define PHANTOMSTUB_SPEC_H
 
+#include "phantomstub/behavior.h"
 #include "phantomstub/error.h"
 
 /* Device kind: resource manager (path style /dev slash-star) or IPC
@@ -16,7 +17,8 @@ typedef struct {
     const char *name;           /* human-readable device/service name */
     ps_device_kind_t kind;      /* resmgr device or IPC service */
     int update_rate_hz;         /* behavior update rate in Hz (0 = event-driven) */
-    const char *behavior;       /* behavior data source reference name */
+    const char *behavior;       /* behavior data source type name */
+    ps_behavior_config_t behavior_config; /* defaulted source parameters */
 } ps_device_spec_t;
 
 ps_err_t ps_spec_init(ps_device_spec_t *spec);

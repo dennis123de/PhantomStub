@@ -12,7 +12,8 @@ A device spec is a JSON file describing a virtual device or service that Phantom
 | `path` | string | Yes | `/dev/*` path for resource-manager devices, service name for IPC services |
 | `kind` | string | No | `"resmgr"` (default) or `"ipc"` — see Device Kinds below |
 | `update_rate_hz` | integer | No | Behavior update rate in Hz. `0` means event-driven (no timer). Default `0` |
-| `behavior` | string | No | Behavior data source reference name (see Behavior below) |
+| `behavior` | string | No | Data source type: `constant`, `ramp`, `sine`, or `step` |
+| `behavior_config` | object | No | Optional amplitude, frequency, offset, and period settings |
 | `comment` | string | No | Free-form comment, ignored by the parser |
 
 ## Device Kinds
@@ -25,12 +26,18 @@ A QNX resource manager attached at a `/dev/*` path. Clients open the path and is
 
 ```json
 {
-  "name": "example_imu",
+  "name": "imu_sensor",
   "path": "/dev/imu0",
   "kind": "resmgr",
   "update_rate_hz": 100,
-  "behavior": "imu_sensor",
-  "comment": "3-axis IMU virtual device"
+  "behavior": "sine",
+  "behavior_config": {
+    "amplitude": 1.5,
+    "frequency_hz": 2.0,
+    "offset": 0.0,
+    "period_sec": 1.0
+  },
+  "comment": "Three-axis inertial measurement unit"
 }
 ```
 
@@ -51,18 +58,25 @@ A QNX IPC service exposed via `name_attach`. Clients connect and exchange messag
 }
 ```
 
-## Behavior Reference
+## Behavior Data Sources
 
-The optional `behavior` field names the behavior data source that drives the device's output values. Behavior sources are defined in `include/phantomstub/behavior.h`:
+The optional `behavior` field selects one of the implemented deterministic data sources. When it is absent or `null`, the device produces no automatic output; data flows only through client `write()` calls. `behavior_config` is optional; omitted values default to amplitude `1.0`, frequency `1.0` Hz, offset `0.0`, and period `1.0` second. Amplitude and offset must be finite; frequency and period must be finite and greater than zero.
 
-- `constant` — fixed value
-- `ramp` — linearly increasing/decreasing value
-- `sine` — sinusoidal waveform
-- `step` — step function
-- `scripted` — sequence of values from the spec
-- `replay` — recorded trace data
+`behavior_config` is only valid when `behavior` selects a source. Invalid source
+parameters are rejected by the spec loader with `PS_ERR_SPEC_INVALID_BEHAVIOR`;
+the behavior API returns `PS_ERR_INVALID_ARG` for invalid runtime configurations.
 
-When `behavior` is absent or `null`, the device produces no automatic output; data flows only through client `write()` calls.
+For time `t` in seconds, the sources produce:
+
+| Behavior | Output |
+|----------|--------|
+| `constant` | `offset` |
+| `ramp` | `offset + amplitude * (fmod(t, period_sec) / period_sec)` |
+| `sine` | `offset + amplitude * sin(2 * pi * frequency_hz * t)` |
+| `step` | `offset` when `t < period_sec`; otherwise `offset + amplitude` |
+
+`scripted` and `replay` are reserved enum values; the behavior API returns
+`PS_ERR_UNSUPPORTED` for them, and the v1 spec loader rejects them.
 
 ## Device States
 
@@ -95,7 +109,13 @@ Any other transition returns `PS_ERR_STATE` and is logged.
   "path": "string (required)",
   "kind": "\"resmgr\" | \"ipc\" (optional, default \"resmgr\")",
   "update_rate_hz": "integer >= 0 (optional, default 0)",
-  "behavior": "string | null (optional)",
+  "behavior": "\"constant\" | \"ramp\" | \"sine\" | \"step\" | null (optional)",
+  "behavior_config": {
+    "amplitude": "number (optional, default 1.0)",
+    "frequency_hz": "number > 0 (optional, default 1.0)",
+    "offset": "number (optional, default 0.0)",
+    "period_sec": "number > 0 (optional, default 1.0)"
+  },
   "comment": "string (optional)"
 }
 ```

@@ -2,6 +2,7 @@
 
 #include "cJSON.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,7 +16,7 @@ ps_err_t ps_spec_init(ps_device_spec_t *spec) {
     spec->kind = PS_DEVICE_KIND_RESMGR;
     spec->update_rate_hz = 0;
     spec->behavior = NULL;
-    return PS_OK;
+    return ps_behavior_config_init(&spec->behavior_config);
 }
 
 void ps_spec_free(ps_device_spec_t *spec) {
@@ -30,6 +31,7 @@ void ps_spec_free(ps_device_spec_t *spec) {
     spec->kind = PS_DEVICE_KIND_RESMGR;
     spec->update_rate_hz = 0;
     spec->behavior = NULL;
+    (void)ps_behavior_config_init(&spec->behavior_config);
 }
 
 /* Read an entire file into a freshly allocated, null-terminated buffer.
@@ -127,6 +129,55 @@ static ps_err_t validate_non_empty(const char *str) {
     return PS_OK;
 }
 
+static ps_err_t parse_optional_behavior_number(cJSON *object, const char *name,
+                                               double *out_value) {
+    cJSON *item = cJSON_GetObjectItemCaseSensitive(object, name);
+    if (item == NULL) {
+        return PS_OK;
+    }
+    if (!cJSON_IsNumber(item)) {
+        return PS_ERR_SPEC_INVALID_BEHAVIOR;
+    }
+
+    double value = cJSON_GetNumberValue(item);
+    if (!isfinite(value)) {
+        return PS_ERR_SPEC_INVALID_BEHAVIOR;
+    }
+    *out_value = value;
+    return PS_OK;
+}
+
+static ps_err_t parse_behavior_config(cJSON *item,
+                                     ps_behavior_config_t *config) {
+    if (!cJSON_IsObject(item) || config == NULL) {
+        return PS_ERR_SPEC_INVALID_BEHAVIOR;
+    }
+
+    ps_err_t err = parse_optional_behavior_number(
+        item, "amplitude", &config->amplitude);
+    if (err != PS_OK) {
+        return err;
+    }
+    err = parse_optional_behavior_number(
+        item, "frequency_hz", &config->frequency_hz);
+    if (err != PS_OK) {
+        return err;
+    }
+    err = parse_optional_behavior_number(item, "offset", &config->offset);
+    if (err != PS_OK) {
+        return err;
+    }
+    err = parse_optional_behavior_number(
+        item, "period_sec", &config->period_sec);
+    if (err != PS_OK) {
+        return err;
+    }
+    if (config->frequency_hz <= 0.0 || config->period_sec <= 0.0) {
+        return PS_ERR_SPEC_INVALID_BEHAVIOR;
+    }
+    return PS_OK;
+}
+
 /* Parse and load a device spec from a JSON file into ps_device_spec_t.
  * Validates all fields and returns clear error codes.
  *
@@ -135,7 +186,8 @@ static ps_err_t validate_non_empty(const char *str) {
  *   - path:   required string (path for resmgr, service name for IPC)
  *   - kind:   optional string, "resmgr" or "ipc", default "resmgr"
  *   - update_rate_hz:  optional integer, >= 0, default 0
- *   - behavior: optional string
+ *   - behavior: optional supported behavior name
+ *   - behavior_config: optional behavior parameters
  *
  * Returns PS_OK on success, or a descriptive ps_err_t on failure.
  */
@@ -225,14 +277,36 @@ ps_err_t ps_spec_load(const char *filename, ps_device_spec_t *spec) {
         spec->update_rate_hz = (int)rate;
     }
 
-    /* behavior: optional string */
+    /* behavior: optional supported behavior name */
     if (cJSON_HasObjectItem(root, "behavior")) {
         cJSON *behavior_item = cJSON_GetObjectItemCaseSensitive(root, "behavior");
-        if (!cJSON_IsString(behavior_item)) {
+        if (cJSON_IsNull(behavior_item)) {
+            spec->behavior = NULL;
+        } else if (!cJSON_IsString(behavior_item)) {
+            cJSON_Delete(root);
+            return PS_ERR_SPEC_INVALID_BEHAVIOR;
+        } else {
+            ps_behavior_kind_t behavior_kind;
+            err = copy_string(behavior_item, &spec->behavior);
+            if (err == PS_OK) {
+                err = ps_behavior_kind_parse(spec->behavior, &behavior_kind);
+            }
+            if (err != PS_OK) {
+                cJSON_Delete(root);
+                return err;
+            }
+        }
+    }
+
+    /* behavior_config: optional numeric source parameters */
+    if (cJSON_HasObjectItem(root, "behavior_config")) {
+        if (spec->behavior == NULL) {
             cJSON_Delete(root);
             return PS_ERR_SPEC_INVALID_BEHAVIOR;
         }
-        err = copy_string(behavior_item, &spec->behavior);
+        cJSON *config_item =
+            cJSON_GetObjectItemCaseSensitive(root, "behavior_config");
+        err = parse_behavior_config(config_item, &spec->behavior_config);
         if (err != PS_OK) {
             cJSON_Delete(root);
             return err;

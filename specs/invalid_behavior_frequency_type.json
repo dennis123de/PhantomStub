@@ -1,0 +1,8 @@
+{
+  "name": "invalid_frequency_type",
+  "path": "/dev/invalid-frequency-type",
+  "behavior": "sine",
+  "behavior_config": {
+    "frequency_hz": "fast"
+  }
+}
