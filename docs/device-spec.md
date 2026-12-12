@@ -75,6 +75,18 @@ Both device kinds support the following lifecycle states:
 
 State transitions are driven by the fault trigger engine (Issue #26) and spec configuration.
 
+The state machine starts in `init`. Same-state transitions are successful no-ops.
+Its allowed transitions are:
+
+| Current state | Allowed next states |
+|---------------|---------------------|
+| `init` | `init`, `ready`, `failed` |
+| `ready` | `ready`, `degraded`, `failed` |
+| `degraded` | `degraded`, `ready`, `failed` |
+| `failed` | `failed`, `init` (explicit reset) |
+
+Any other transition returns `PS_ERR_STATE` and is logged.
+
 ## JSON Schema Summary
 
 ```json

@@ -12,6 +12,7 @@
 #include "phantomstub/faults.h"
 #include "phantomstub/scenario.h"
 #include "phantomstub/trace.h"
+#include "phantomstub/device_state.h"
 #include "phantomstub/report.h"
 #include "phantomstub/resmgr.h"
 #include "phantomstub/proxy.h"
