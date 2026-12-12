@@ -120,8 +120,7 @@ static ps_err_t parse_kind(const cJSON *item, ps_device_kind_t *out_kind) {
 }
 
 /* Validate that a string field is non-empty. */
-static ps_err_t validate_non_empty(const char *str, const char *field_name) {
-    (void)field_name;
+static ps_err_t validate_non_empty(const char *str) {
     if (str == NULL || str[0] == '\0') {
         return PS_ERR_SPEC_INVALID_PATH;  /* reuse for any empty required string */
     }
@@ -176,7 +175,7 @@ ps_err_t ps_spec_load(const char *filename, ps_device_spec_t *spec) {
         cJSON_Delete(root);
         return err;
     }
-    err = validate_non_empty(spec->name, "name");
+    err = validate_non_empty(spec->name);
     if (err != PS_OK) {
         cJSON_Delete(root);
         return err;
@@ -193,7 +192,7 @@ ps_err_t ps_spec_load(const char *filename, ps_device_spec_t *spec) {
         cJSON_Delete(root);
         return err;
     }
-    err = validate_non_empty(spec->path, "path");
+    err = validate_non_empty(spec->path);
     if (err != PS_OK) {
         cJSON_Delete(root);
         return err;
