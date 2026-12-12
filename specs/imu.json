@@ -1,0 +1,8 @@
+{
+  "name": "imu_sensor",
+  "path": "/dev/imu0",
+  "kind": "resmgr",
+  "update_rate_hz": 100,
+  "behavior": "sine",
+  "comment": "Three-axis inertial measurement unit"
+}

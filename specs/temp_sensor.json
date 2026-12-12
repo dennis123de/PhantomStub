@@ -1,0 +1,8 @@
+{
+  "name": "temperature_sensor",
+  "path": "/dev/temperature0",
+  "kind": "resmgr",
+  "update_rate_hz": 1,
+  "behavior": "ramp",
+  "comment": "Slowly changing ambient temperature sensor"
+}

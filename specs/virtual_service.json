@@ -1,0 +1,7 @@
+{
+  "name": "virtual_ipc_service",
+  "path": "/proxy/service",
+  "kind": "ipc",
+  "update_rate_hz": 0,
+  "comment": "Event-driven IPC service for proxy fault injection"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "pressure_sensor",
+  "path": "/dev/pressure0",
+  "kind": "resmgr",
+  "update_rate_hz": 10,
+  "behavior": "sine",
+  "comment": "Barometric pressure sensor"
+}
