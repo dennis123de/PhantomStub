@@ -1,0 +1,5 @@
+{
+  "name": "test_device",
+  "path": "/dev/test0",
+  "kind": "invalid_kind"
+}

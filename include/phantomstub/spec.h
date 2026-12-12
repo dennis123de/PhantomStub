@@ -21,5 +21,6 @@ typedef struct {
 
 ps_err_t ps_spec_init(ps_device_spec_t *spec);
 void ps_spec_free(ps_device_spec_t *spec);
+ps_err_t ps_spec_load(const char *filename, ps_device_spec_t *spec);
 
 #endif /* PHANTOMSTUB_SPEC_H */
