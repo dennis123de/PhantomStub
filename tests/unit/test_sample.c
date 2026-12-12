@@ -57,15 +57,50 @@ static int test_os_mock_sleep_advances_time(void) {
     return 0;
 }
 
-static int test_spec_load_valid(void) {
-    ps_device_spec_t spec;
-    PS_ASSERT_EQ_INT(ps_spec_load("specs/example_imu.json", &spec), PS_OK);
-    PS_ASSERT(strcmp(spec.name, "example_imu") == 0);
-    PS_ASSERT(strcmp(spec.path, "/dev/imu0") == 0);
-    PS_ASSERT(spec.kind == PS_DEVICE_KIND_RESMGR);
-    PS_ASSERT(spec.update_rate_hz == 100);
-    PS_ASSERT(spec.behavior == NULL);
-    ps_spec_free(&spec);
+static int test_spec_load_examples(void) {
+    typedef struct {
+        const char *filename;
+        const char *name;
+        const char *path;
+        ps_device_kind_t kind;
+        int update_rate_hz;
+        const char *behavior;
+    } example_spec_t;
+    static const example_spec_t examples[] = {
+        {"specs/example_imu.json", "example_imu", "/dev/imu0",
+         PS_DEVICE_KIND_RESMGR, 100, NULL},
+        {"specs/imu.json", "imu_sensor", "/dev/imu0", PS_DEVICE_KIND_RESMGR,
+         100, "sine"},
+        {"specs/temp_sensor.json", "temperature_sensor", "/dev/temperature0",
+         PS_DEVICE_KIND_RESMGR, 1, "ramp"},
+        {"specs/pressure_sensor.json", "pressure_sensor", "/dev/pressure0",
+         PS_DEVICE_KIND_RESMGR, 10, "sine"},
+        {"specs/virtual_service.json", "virtual_ipc_service", "/proxy/service",
+         PS_DEVICE_KIND_IPC, 0, NULL},
+    };
+    size_t i;
+    for (i = 0; i < sizeof(examples) / sizeof(examples[0]); i++) {
+        ps_device_spec_t spec;
+        ps_err_t err = ps_spec_load(examples[i].filename, &spec);
+        if (err != PS_OK) {
+            ps_spec_free(&spec);
+            fprintf(stderr, "FAIL: ps_spec_load(%s) returned %s\n",
+                    examples[i].filename, ps_err_str(err));
+            return 1;
+        }
+
+        int behavior_matches =
+            (examples[i].behavior == NULL && spec.behavior == NULL) ||
+            (examples[i].behavior != NULL && spec.behavior != NULL &&
+             strcmp(spec.behavior, examples[i].behavior) == 0);
+        int matches = strcmp(spec.name, examples[i].name) == 0 &&
+                      strcmp(spec.path, examples[i].path) == 0 &&
+                      spec.kind == examples[i].kind &&
+                      spec.update_rate_hz == examples[i].update_rate_hz &&
+                      behavior_matches;
+        ps_spec_free(&spec);
+        PS_ASSERT(matches);
+    }
     return 0;
 }
 
@@ -123,7 +158,7 @@ int main(void) {
     PS_RUN_TEST(test_log_level_filtering);
     PS_RUN_TEST(test_os_mock_clock);
     PS_RUN_TEST(test_os_mock_sleep_advances_time);
-    PS_RUN_TEST(test_spec_load_valid);
+    PS_RUN_TEST(test_spec_load_examples);
     PS_RUN_TEST(test_spec_load_missing_name);
     PS_RUN_TEST(test_spec_load_missing_path);
     PS_RUN_TEST(test_spec_load_invalid_kind);
