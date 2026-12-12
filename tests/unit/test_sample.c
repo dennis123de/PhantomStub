@@ -57,6 +57,78 @@ static int test_os_mock_sleep_advances_time(void) {
     return 0;
 }
 
+static ps_err_t set_device_state_for_test(ps_device_state_machine_t *machine,
+                                          ps_device_state_t state) {
+    ps_err_t err = ps_device_state_init(machine);
+    if (err != PS_OK || state == PS_DEVICE_STATE_INIT) {
+        return err;
+    }
+
+    if (state == PS_DEVICE_STATE_FAILED) {
+        return ps_device_state_transition(machine, PS_DEVICE_STATE_FAILED);
+    }
+
+    err = ps_device_state_transition(machine, PS_DEVICE_STATE_READY);
+    if (err != PS_OK || state == PS_DEVICE_STATE_READY) {
+        return err;
+    }
+    return ps_device_state_transition(machine, PS_DEVICE_STATE_DEGRADED);
+}
+
+static int test_device_state_machine(void) {
+    static const ps_device_state_t states[] = {
+        PS_DEVICE_STATE_INIT,
+        PS_DEVICE_STATE_READY,
+        PS_DEVICE_STATE_DEGRADED,
+        PS_DEVICE_STATE_FAILED,
+    };
+    static const int allowed[4][4] = {
+        {1, 1, 0, 1},
+        {0, 1, 1, 1},
+        {0, 1, 1, 1},
+        {1, 0, 0, 1},
+    };
+    ps_device_state_machine_t machine;
+    ps_device_state_t actual;
+    size_t from;
+    size_t to;
+
+    PS_ASSERT_EQ_INT(ps_device_state_init(&machine), PS_OK);
+    PS_ASSERT_EQ_INT(ps_device_state_get(&machine, &actual), PS_OK);
+    PS_ASSERT_EQ_INT(actual, PS_DEVICE_STATE_INIT);
+    PS_ASSERT(strcmp(ps_device_state_str(PS_DEVICE_STATE_INIT), "init") == 0);
+    PS_ASSERT(strcmp(ps_device_state_str(PS_DEVICE_STATE_READY), "ready") == 0);
+    PS_ASSERT(strcmp(ps_device_state_str(PS_DEVICE_STATE_DEGRADED), "degraded") == 0);
+    PS_ASSERT(strcmp(ps_device_state_str(PS_DEVICE_STATE_FAILED), "failed") == 0);
+    PS_ASSERT(strcmp(ps_device_state_str((ps_device_state_t)-1), "unknown") == 0);
+
+    for (from = 0; from < sizeof(states) / sizeof(states[0]); from++) {
+        for (to = 0; to < sizeof(states) / sizeof(states[0]); to++) {
+            ps_device_state_t expected_state;
+            ps_err_t expected_err = allowed[from][to] ? PS_OK : PS_ERR_STATE;
+
+            PS_ASSERT_EQ_INT(set_device_state_for_test(&machine, states[from]),
+                             PS_OK);
+            PS_ASSERT_EQ_INT(ps_device_state_transition(&machine, states[to]),
+                             expected_err);
+            expected_state = allowed[from][to] ? states[to] : states[from];
+            PS_ASSERT_EQ_INT(ps_device_state_get(&machine, &actual), PS_OK);
+            PS_ASSERT_EQ_INT(actual, expected_state);
+        }
+    }
+
+    PS_ASSERT_EQ_INT(set_device_state_for_test(&machine, PS_DEVICE_STATE_FAILED),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_device_state_reset(&machine), PS_OK);
+    PS_ASSERT_EQ_INT(ps_device_state_get(&machine, &actual), PS_OK);
+    PS_ASSERT_EQ_INT(actual, PS_DEVICE_STATE_INIT);
+    PS_ASSERT_EQ_INT(ps_device_state_reset(NULL), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_device_state_transition(&machine,
+                                                (ps_device_state_t)99),
+                     PS_ERR_INVALID_ARG);
+    return 0;
+}
+
 static int test_spec_load_examples(void) {
     typedef struct {
         const char *filename;
@@ -158,6 +230,7 @@ int main(void) {
     PS_RUN_TEST(test_log_level_filtering);
     PS_RUN_TEST(test_os_mock_clock);
     PS_RUN_TEST(test_os_mock_sleep_advances_time);
+    PS_RUN_TEST(test_device_state_machine);
     PS_RUN_TEST(test_spec_load_examples);
     PS_RUN_TEST(test_spec_load_missing_name);
     PS_RUN_TEST(test_spec_load_missing_path);
