@@ -1,75 +1,67 @@
 # PhantomStub
 
-Deterministic fault-injection and virtual-device tool for **QNX SDP 8.0**.
+PhantomStub is a deterministic fault-injection prototype for testing software at the QNX resource-manager and message-passing boundary. It loads JSON device specifications and scenarios, models selected failures, and provides trace and failure-coverage reporting.
 
-> **Status:** Initial repository scaffold. QNX target execution has **not** yet been verified on QNX SDP 8.0; only the host-side scaffold is present.
+**Verification status:** Host build and unit tests are available. QNX SDP 8.0 builds and runtime behavior have not yet been verified by the QNX Runner. See [the Runner guide](docs/runner-guide.md) and [limitations](docs/limitations.md).
 
-## What It Is
+## Current capabilities
 
-PhantomStub replaces a device or service on a QNX system with a virtual one, generated from a short JSON device spec, and breaks it on a repeatable, seeded schedule. The application under test runs unchanged.
+- Parse and validate device specifications and scenario JSON.
+- Run deterministic scenario models with seeded fault schedules.
+- Generate traces and failure-coverage reports.
+- Build the standalone sensor-consumer demo target on the host.
+- Build host tests with the mock resource-manager layer.
 
-Planned capabilities:
-- **Virtual devices** (`resmgr_attach` / `iofunc` / `devctl`)
-- **Virtual services and IPC proxy** (`name_attach`, `MsgSend` / `MsgReply`, pulses)
-- **Fault injection** (delays, never-reply, `EIO`/`ETIMEDOUT`, short reads, stuck/corrupted values, device disappear/reappear, pulse/event loss)
-- **Seeded scenarios** (deterministic, repeatable timelines)
-- **Record and replay** (versioned trace of requests and replies)
-- **Failure-coverage report** (JSON + human-readable summary)
-- **CI mode** (pass/fail exit code)
+This prototype does not currently replace a live QNX device or service for an unchanged target application. Treat the QNX integration layer as unverified until Runner evidence is available.
 
-## Scope & Honest Limitations
+## Host quick start
 
-PhantomStub operates strictly at the **QNX resource-manager and message-passing boundary** (`resmgr_attach`, `iofunc`, `devctl`, `name_attach`, `MsgSend`/`MsgReply`, pulses).
+Requires a C11 compiler, `make`, and the standard C library.
 
-**Out of scope:**
-- Register-level hardware emulation
-- `mmap_device_io` / direct MMIO
-- Hardware interrupts
-- Cycle-accurate or real hardware timing
-
-See [docs/limitations.md](docs/limitations.md) for details.
-
-## Architecture
-
-- **Core logic** (`src/core/`): C11, platform-independent, compiles and unit-tests on a plain Linux host.
-- **QNX layer** (`src/qnx/`): thin QNX SDP 8.0 implementation (`qcc` for `aarch64le` and `x86_64`).
-- **Host mock** (`src/host_mock/`): mock OS and resource-manager layer for Linux host testing.
-
-## Quick Start (Placeholder)
-
-Build and run unit tests on a Linux host:
-
-```bash
+```sh
 make host
 make host-test
+./build/phantomstub --help
+./build/phantomstub validate specs/example_imu.json
+./build/phantomstub validate scenarios/example_scenario.json
+./build/phantomstub list-faults
+./build/demo_target 120
 ```
 
-Build for QNX SDP 8.0 (requires QNX SDP 8.0 environment sourced):
+The demo target accepts one numeric sensor value. It is a standalone host demonstration of the target application's range/watchdog state handling; it does not connect to PhantomStub or demonstrate a before/after fault-injection run.
 
-```bash
+## QNX build
+
+The following targets are provided for an environment with QNX SDP 8.0 sourced. They have not yet been Runner-verified:
+
+```sh
 make qnx-aarch64le
 # or
 make qnx-x86_64
 ```
 
-## Deterministic PRNG
+## Demo pitch
 
-PhantomStub uses a C11 xorshift64* generator with explicit seeding:
+PhantomStub makes selected resource-manager and message-passing failures repeatable, so teams can observe how software responds to the same modeled fault schedule.
 
-- `ps_prng_seed()` initializes a `ps_prng_t`; seed `0` is mapped to a fixed
-  non-zero state.
-- `ps_prng_next_u32()` and `ps_prng_next_u64()` generate fixed-width values.
-- `ps_prng_next_unit()` and `ps_prng_next_float()` generate uniform values in
-  `[0, 1)`.
-- `ps_prng_next_int()` generates an inclusive bounded integer.
-- `ps_prng_next_normal()` uses a deterministic sum-of-twelve approximation.
+## Scope and limitations
 
-The same seed and call sequence produce the same values on Linux and QNX.
+PhantomStub models behavior at the resource-manager and message-passing boundary. It does not emulate registers, direct MMIO, hardware interrupts, or true hardware timing. Results depend on the modeled device specification, scenario, and available observations. See [docs/limitations.md](docs/limitations.md).
+
+## Project documentation
+
+- [Device specification format](docs/device-spec.md)
+- [Scenario format](docs/scenario-format.md)
+- [Fault catalogue](docs/fault-catalogue.md)
+- [Trace format](docs/trace-format.md)
+- [Outcome observer](docs/outcome-observer.md)
+- [QNX Runner guide](docs/runner-guide.md)
+- [Limitations](docs/limitations.md)
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for branching, issue workflow, host CI, and QNX Runner verification rules.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development and verification rules.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT; see [LICENSE](LICENSE).
