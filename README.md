@@ -52,6 +52,20 @@ make qnx-aarch64le
 make qnx-x86_64
 ```
 
+## Deterministic PRNG
+
+PhantomStub uses a C11 xorshift64* generator with explicit seeding:
+
+- `ps_prng_seed()` initializes a `ps_prng_t`; seed `0` is mapped to a fixed
+  non-zero state.
+- `ps_prng_next_u32()` and `ps_prng_next_u64()` generate fixed-width values.
+- `ps_prng_next_unit()` and `ps_prng_next_float()` generate uniform values in
+  `[0, 1)`.
+- `ps_prng_next_int()` generates an inclusive bounded integer.
+- `ps_prng_next_normal()` uses a deterministic sum-of-twelve approximation.
+
+The same seed and call sequence produce the same values on Linux and QNX.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for branching, issue workflow, host CI, and QNX Runner verification rules.
