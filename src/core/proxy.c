@@ -1,6 +1,7 @@
 #include "phantomstub/proxy.h"
 
 #include <string.h>
+#include "phantomstub/os.h"
 #include "phantomstub/trace.h"
 
 ps_err_t ps_proxy_start(ps_proxy_t *proxy, const char *service_name) {
