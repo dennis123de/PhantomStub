@@ -508,6 +508,46 @@ static int test_fault_model_contract(void) {
     return 0;
 }
 
+static int test_value_faults(void) {
+    ps_fault_t fault;
+    ps_prng_t rng;
+    double value;
+
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, PS_FAULT_STUCK_VALUE), PS_OK);
+    fault.active = 1;
+    fault.stuck_value = 42.0;
+    PS_ASSERT_EQ_INT(ps_fault_apply_value(&fault, 10.0, &rng, &value), PS_OK);
+    PS_ASSERT(fabs(value - 42.0) < 1e-12);
+    PS_ASSERT_EQ_INT(ps_fault_apply_value(&fault, 99.0, &rng, &value), PS_OK);
+    PS_ASSERT(fabs(value - 42.0) < 1e-12);
+
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, PS_FAULT_OUT_OF_RANGE), PS_OK);
+    fault.active = 1;
+    fault.minimum_value = -10.0;
+    fault.maximum_value = 10.0;
+    PS_ASSERT_EQ_INT(ps_fault_apply_value(&fault, 100.0, &rng, &value), PS_OK);
+    PS_ASSERT(fabs(value - 10.0) < 1e-12);
+    PS_ASSERT_EQ_INT(ps_fault_apply_value(&fault, -100.0, &rng, &value), PS_OK);
+    PS_ASSERT(fabs(value - (-10.0)) < 1e-12);
+
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, PS_FAULT_CORRUPT_VALUE), PS_OK);
+    fault.active = 1;
+    fault.corruption_probability = 1.0;
+    ps_prng_seed(&rng, 123U);
+    PS_ASSERT_EQ_INT(ps_fault_apply_value(&fault, 1.25, &rng, &value), PS_OK);
+    PS_ASSERT(value != 1.25);
+
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, PS_FAULT_STUCK_VALUE), PS_OK);
+    fault.active = 0;
+    PS_ASSERT_EQ_INT(ps_fault_apply_value(&fault, 7.5, &rng, &value), PS_OK);
+    PS_ASSERT(fabs(value - 7.5) < 1e-12);
+    PS_ASSERT_EQ_INT(ps_fault_apply_value(NULL, 1.0, &rng, &value),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_fault_init(NULL, PS_FAULT_STUCK_VALUE),
+                     PS_ERR_INVALID_ARG);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -518,6 +558,7 @@ int main(void) {
     PS_RUN_TEST(test_behavior_sources);
     PS_RUN_TEST(test_scripted_behavior);
     PS_RUN_TEST(test_scripted_spec);
+    PS_RUN_TEST(test_value_faults);
     PS_RUN_TEST(test_device_state_machine);
     PS_RUN_TEST(test_spec_load_examples);
     PS_RUN_TEST(test_spec_load_missing_name);
