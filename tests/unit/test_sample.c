@@ -612,6 +612,9 @@ static int test_fault_trigger_engine(void) {
     PS_ASSERT_EQ_INT(ps_fault_trigger_evaluate(NULL, &machine, 0U, &rng),
                      PS_ERR_INVALID_ARG);
     ps_fault_trigger_reset(NULL);
+    return 0;
+}
+
 static int test_scenario_format(void) {
     ps_scenario_t scenario;
     PS_ASSERT_EQ_INT(ps_scenario_load("scenarios/example_scenario.json",
