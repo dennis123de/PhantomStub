@@ -41,7 +41,7 @@ host: $(BUILD_DIR)
 	$(CC_HOST) $(CFLAGS_HOST) demo/demo_target/demo_target.c demo/demo_target/main.c -o $(BUILD_DIR)/demo_target -lm
 
 host-test: $(BUILD_DIR)
-	$(CC_HOST) $(CFLAGS_HOST) $(HOST_LIB_SRCS) $(TEST_SRCS) -o $(BUILD_DIR)/phantomstub_tests -lm
+	$(CC_HOST) $(CFLAGS_HOST) $(HOST_LIB_SRCS) $(TEST_SRCS) demo/demo_target/demo_target.c -o $(BUILD_DIR)/phantomstub_tests -lm
 	./$(BUILD_DIR)/phantomstub_tests
 
 qnx-aarch64le: $(BUILD_DIR)
