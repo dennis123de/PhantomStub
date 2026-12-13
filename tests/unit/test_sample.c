@@ -3,6 +3,7 @@
 #include <string.h>
 #include "test_harness.h"
 #include "phantomstub/phantomstub.h"
+#include "../demo/demo_target/demo_target.h"
 
 static int test_prng_deterministic_stub(void) {
     ps_prng_t a;
@@ -1055,6 +1056,29 @@ static int test_proxy_forwarding(void) {
     return 0;
 }
 
+static int test_demo_target(void) {
+    demo_target_t target;
+    PS_ASSERT_EQ_INT(demo_target_init(&target, -100.0, 100.0,
+                                      0.0, 100U),
+                     0);
+    PS_ASSERT_EQ_INT(demo_target_update(&target, 42.0, 10U), 0);
+    PS_ASSERT_EQ_INT(target.state, DEMO_STATE_NORMAL);
+    PS_ASSERT_EQ_INT(demo_target_update(&target, 500.0, 20U), 0);
+    PS_ASSERT_EQ_INT(target.state, DEMO_STATE_DEGRADED);
+    PS_ASSERT(fabs(demo_target_output(&target)) < 1e-12);
+    PS_ASSERT_EQ_INT(demo_target_update(&target, 25.0, 30U), 0);
+    PS_ASSERT_EQ_INT(target.state, DEMO_STATE_RECOVERED);
+    PS_ASSERT_EQ_INT(demo_target_update(&target, 25.0, 200U), 0);
+    PS_ASSERT_EQ_INT(target.state, DEMO_STATE_FAILED);
+    PS_ASSERT_EQ_INT(demo_target_update(&target, 25.0, 10U), -1);
+    PS_ASSERT_EQ_INT(demo_target_init(NULL, -1.0, 1.0, 0.0, 10U),
+                     -1);
+    PS_ASSERT_EQ_INT(demo_target_init(&target, 10.0, -10.0,
+                                      0.0, 10U),
+                     -1);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -1091,5 +1115,6 @@ int main(void) {
     PS_RUN_TEST(test_ci_scenario_suite);
     PS_RUN_TEST(test_proxy_forwarding);
     PS_RUN_TEST(test_proxy_fault_traffic);
+    PS_RUN_TEST(test_demo_target);
     PS_TEST_SUMMARY();
 }

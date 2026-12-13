@@ -38,6 +38,7 @@ $(BUILD_DIR):
 
 host: $(BUILD_DIR)
 	$(CC_HOST) $(CFLAGS_HOST) $(HOST_LIB_SRCS) $(CLI_SRCS) -o $(BUILD_DIR)/phantomstub -lm
+	$(CC_HOST) $(CFLAGS_HOST) demo/demo_target/demo_target.c demo/demo_target/main.c -o $(BUILD_DIR)/demo_target -lm
 
 host-test: $(BUILD_DIR)
 	$(CC_HOST) $(CFLAGS_HOST) $(HOST_LIB_SRCS) $(TEST_SRCS) -o $(BUILD_DIR)/phantomstub_tests -lm
