@@ -947,6 +947,47 @@ static int test_cli_contract(void) {
     return 0;
 }
 
+static ps_err_t echo_upstream(const void *request, size_t request_size,
+                              void *reply, size_t reply_capacity,
+                              size_t *reply_size) {
+    if (reply_capacity < request_size) {
+        return PS_ERR_INVALID_ARG;
+    }
+    memcpy(reply, request, request_size);
+    *reply_size = request_size;
+    return PS_OK;
+}
+
+static int test_proxy_forwarding(void) {
+    ps_proxy_t proxy;
+    unsigned char request[] = {1U, 2U, 3U, 4U};
+    unsigned char reply[16];
+    size_t reply_size;
+
+    PS_ASSERT_EQ_INT(ps_proxy_start(NULL, "mock"), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_proxy_start(&proxy, ""), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_proxy_start(&proxy, "mock"), PS_OK);
+    PS_ASSERT(proxy.active);
+    PS_ASSERT_EQ_INT(ps_proxy_forward(&proxy, request, sizeof(request),
+                                      reply, sizeof(reply), &reply_size,
+                                      echo_upstream),
+                     PS_OK);
+    PS_ASSERT_EQ_INT((int)reply_size, 4);
+    PS_ASSERT(memcmp(request, reply, sizeof(request)) == 0);
+    PS_ASSERT_EQ_INT(ps_proxy_stop(&proxy), PS_OK);
+    PS_ASSERT(!proxy.active);
+    PS_ASSERT_EQ_INT(ps_proxy_forward(&proxy, request, sizeof(request),
+                                      reply, sizeof(reply), &reply_size,
+                                      echo_upstream),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_proxy_stop(NULL), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_proxy_forward(NULL, request, sizeof(request),
+                                      reply, sizeof(reply), &reply_size,
+                                      echo_upstream),
+                     PS_ERR_INVALID_ARG);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -981,5 +1022,6 @@ int main(void) {
     PS_RUN_TEST(test_cli_contract);
     PS_RUN_TEST(test_failure_coverage_report);
     PS_RUN_TEST(test_ci_scenario_suite);
+    PS_RUN_TEST(test_proxy_forwarding);
     PS_TEST_SUMMARY();
 }
