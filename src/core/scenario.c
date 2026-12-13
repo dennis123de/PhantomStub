@@ -312,3 +312,70 @@ void ps_scenario_free(ps_scenario_t *sc) {
     sc->duration_ns = 0U;
     sc->step_ns = 0U;
 }
+
+ps_err_t ps_scenario_suite_run(const char **paths, size_t count,
+                               const char *summary_path,
+                               size_t *out_passed, size_t *out_failed) {
+    FILE *summary = NULL;
+    size_t passed = 0U;
+    size_t failed = 0U;
+    size_t i;
+
+    if (paths == NULL || out_passed == NULL || out_failed == NULL ||
+        count == 0U) {
+        return PS_ERR_INVALID_ARG;
+    }
+    if (summary_path != NULL) {
+        summary = fopen(summary_path, "wb");
+        if (summary == NULL) {
+            return PS_ERR_IO;
+        }
+        fprintf(summary,
+                "{\n"
+                "  \"suite\": \"scenario\",\n"
+                "  \"results\": [\n");
+    }
+    for (i = 0U; i < count; i++) {
+        ps_scenario_t scenario;
+        ps_err_t err;
+        int ok;
+        if (paths[i] == NULL) {
+            failed++;
+            ok = 0;
+        } else {
+            err = ps_scenario_load(paths[i], &scenario);
+            if (err == PS_OK) {
+                err = ps_scenario_run(&scenario);
+            }
+            ps_scenario_free(&scenario);
+            ok = err == PS_OK;
+            if (ok) {
+                passed++;
+            } else {
+                failed++;
+            }
+        }
+        if (summary != NULL) {
+            fprintf(summary,
+                    "    {\"scenario\":\"%s\",\"status\":\"%s\"}%s\n",
+                    paths[i] == NULL ? "" : paths[i],
+                    ok ? "pass" : "fail",
+                    i + 1U == count ? "" : ",");
+        }
+    }
+    if (summary != NULL) {
+        fprintf(summary,
+                "  ],\n"
+                "  \"passed\": %llu,\n"
+                "  \"failed\": %llu,\n"
+                "  \"status\": \"%s\"\n"
+                "}\n",
+                (unsigned long long)passed,
+                (unsigned long long)failed,
+                failed == 0U ? "pass" : "fail");
+        fclose(summary);
+    }
+    *out_passed = passed;
+    *out_failed = failed;
+    return failed == 0U ? PS_OK : PS_ERR_PARSE;
+}
