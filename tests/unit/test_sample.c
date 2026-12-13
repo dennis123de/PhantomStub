@@ -727,6 +727,45 @@ static int test_scenario_format(void) {
     return 0;
 }
 
+static int test_trace_format(void) {
+    ps_trace_event_t request;
+    ps_trace_event_t reply;
+    ps_trace_event_t fault;
+    char buffer[4096];
+    size_t length;
+
+    ps_trace_reset();
+    request.timestamp_ns = 100U;
+    request.event_type = PS_TRACE_EVENT_REQUEST;
+    request.kind = "request";
+    request.value = 8U;
+    reply.timestamp_ns = 125U;
+    reply.event_type = PS_TRACE_EVENT_REPLY;
+    reply.kind = "reply";
+    reply.value = 8U;
+    fault.timestamp_ns = 150U;
+    fault.event_type = PS_TRACE_EVENT_FAULT;
+    fault.kind = "stuck_value";
+    fault.value = 42U;
+    PS_ASSERT_EQ_INT(ps_trace_record(&request), PS_OK);
+    PS_ASSERT_EQ_INT(ps_trace_record(&reply), PS_OK);
+    PS_ASSERT_EQ_INT(ps_trace_record(&fault), PS_OK);
+    PS_ASSERT_EQ_INT(ps_trace_format_jsonl(buffer, sizeof(buffer), &length),
+                     PS_OK);
+    PS_ASSERT(length > 0U);
+    PS_ASSERT(strstr(buffer, "\"version\":1") != NULL);
+    PS_ASSERT(strstr(buffer, "\"event_type\":1") != NULL);
+    PS_ASSERT(strstr(buffer, "\"kind\":\"stuck_value\"") != NULL);
+    PS_ASSERT_EQ_INT(ps_trace_write_jsonl("build/trace_test.jsonl"), PS_OK);
+
+    PS_ASSERT_EQ_INT(ps_trace_format_jsonl(NULL, sizeof(buffer), &length),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_trace_write_jsonl(NULL), PS_ERR_INVALID_ARG);
+    ps_trace_reset();
+    PS_ASSERT_EQ_INT((int)ps_trace_size(), 0);
+    return 0;
+}
+
 static int test_determinism(void) {
     ps_scenario_t scenario;
     ps_prng_t prng_a;
@@ -845,6 +884,7 @@ int main(void) {
     PS_RUN_TEST(test_scenario_format);
     PS_RUN_TEST(test_scenario_runner);
     PS_RUN_TEST(test_determinism);
+    PS_RUN_TEST(test_trace_format);
     PS_RUN_TEST(test_timer_mock_clock);
     PS_RUN_TEST(test_timer_cadence_and_errors);
     PS_RUN_TEST(test_fault_model_contract);

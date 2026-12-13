@@ -1,6 +1,7 @@
 #include "phantomstub/trace.h"
 #include <stddef.h>
 #include <string.h>
+#include <stdio.h>
 
 #define PS_TRACE_MAX_EVENTS 4096U
 
@@ -57,4 +58,70 @@ uint64_t ps_trace_hash(void) {
         }
     }
     return hash;
+}
+
+ps_err_t ps_trace_format_jsonl(char *buffer, size_t capacity,
+                               size_t *out_length) {
+    size_t used = 0U;
+    size_t i;
+    int written;
+    if (buffer == NULL || out_length == NULL || capacity == 0U) {
+        return PS_ERR_INVALID_ARG;
+    }
+    written = snprintf(buffer + used, capacity - used,
+                       "{\"version\":%u,\"events\":[",
+                       PS_TRACE_FORMAT_VERSION);
+    if (written < 0 || (size_t)written >= capacity - used) {
+        return PS_ERR_NOMEM;
+    }
+    used += (size_t)written;
+    for (i = 0U; i < g_trace_count; i++) {
+        const char *kind = g_trace_events[i].kind;
+        if (kind == NULL) {
+            kind = "";
+        }
+        written = snprintf(buffer + used, capacity - used,
+                           "%s{\"timestamp_ns\":%llu,"
+                           "\"event_type\":%d,\"kind\":\"%s\","
+                           "\"value\":%llu}",
+                           i == 0U ? "" : ",",
+                           (unsigned long long)g_trace_events[i].timestamp_ns,
+                           g_trace_events[i].event_type, kind,
+                           (unsigned long long)g_trace_events[i].value);
+        if (written < 0 || (size_t)written >= capacity - used) {
+            return PS_ERR_NOMEM;
+        }
+        used += (size_t)written;
+    }
+    written = snprintf(buffer + used, capacity - used, "]}\n");
+    if (written < 0 || (size_t)written >= capacity - used) {
+        return PS_ERR_NOMEM;
+    }
+    used += (size_t)written;
+    *out_length = used;
+    return PS_OK;
+}
+
+ps_err_t ps_trace_write_jsonl(const char *filename) {
+    char buffer[65536];
+    size_t length;
+    FILE *fp;
+    ps_err_t err;
+    if (filename == NULL || filename[0] == '\0') {
+        return PS_ERR_INVALID_ARG;
+    }
+    err = ps_trace_format_jsonl(buffer, sizeof(buffer), &length);
+    if (err != PS_OK) {
+        return err;
+    }
+    fp = fopen(filename, "wb");
+    if (fp == NULL) {
+        return PS_ERR_IO;
+    }
+    if (fwrite(buffer, 1U, length, fp) != length) {
+        fclose(fp);
+        return PS_ERR_IO;
+    }
+    fclose(fp);
+    return PS_OK;
 }
