@@ -858,6 +858,38 @@ static int test_scenario_runner(void) {
     return 0;
 }
 
+static int test_failure_coverage_report(void) {
+    ps_report_t report;
+    int exercised[] = {1, 0, 1};
+    FILE *fp;
+    char line[256];
+    PS_ASSERT_EQ_INT(ps_report_init(&report), PS_OK);
+    PS_ASSERT_EQ_INT(ps_report_generate(&report, 1234U,
+                                        "specs/imu.json",
+                                        "scenarios/example_scenario.json",
+                                        exercised, 3U),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(report.exercised_faults, 2);
+    PS_ASSERT_EQ_INT(report.trigger_count, 2);
+    PS_ASSERT_EQ_INT(report.passed, 0);
+    PS_ASSERT_EQ_INT(ps_report_write_json(&report,
+                                          "build/failure_report.json"),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_report_write_text(&report,
+                                          "build/failure_report.txt"),
+                     PS_OK);
+    fp = fopen("build/failure_report.json", "rb");
+    PS_ASSERT(fp != NULL);
+    PS_ASSERT(fgets(line, sizeof(line), fp) != NULL);
+    fclose(fp);
+    PS_ASSERT_EQ_INT(ps_report_write_json(NULL,
+                                          "build/failure_report.json"),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_report_write_text(&report, NULL),
+                     PS_ERR_INVALID_ARG);
+    return 0;
+}
+
 static int test_cli_contract(void) {
     ps_cli_options_t options;
     char *validate_argv[] = {
@@ -923,5 +955,6 @@ int main(void) {
     PS_RUN_TEST(test_delay_never_reply_faults);
     PS_RUN_TEST(test_error_partial_read_faults);
     PS_RUN_TEST(test_cli_contract);
+    PS_RUN_TEST(test_failure_coverage_report);
     PS_TEST_SUMMARY();
 }
