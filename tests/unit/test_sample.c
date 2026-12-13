@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include "test_harness.h"
 #include "phantomstub/phantomstub.h"
@@ -6,9 +7,64 @@
 static int test_prng_deterministic_stub(void) {
     ps_prng_t a;
     ps_prng_t b;
+    ps_prng_t c;
+    ps_prng_t zero_a;
+    ps_prng_t zero_b;
+    static const uint32_t golden[] = {
+        0x56CE4AB7U, 0xC841EB53U, 0xCA466BE0U, 0xF1ACC733U,
+        0xC3AF4DD7U, 0xD5F30C22U, 0x3447BE26U, 0x70977E1BU
+    };
+    size_t i;
+
     ps_prng_seed(&a, 42U);
     ps_prng_seed(&b, 42U);
-    PS_ASSERT(ps_prng_next_u32(&a) == ps_prng_next_u32(&b));
+    ps_prng_seed(&c, 43U);
+    for (i = 0; i < sizeof(golden) / sizeof(golden[0]); i++) {
+        uint32_t actual_a = ps_prng_next_u32(&a);
+        PS_ASSERT(actual_a == golden[i]);
+        PS_ASSERT(actual_a == ps_prng_next_u32(&b));
+        PS_ASSERT(actual_a != ps_prng_next_u32(&c));
+    }
+
+    ps_prng_seed(&zero_a, 0U);
+    ps_prng_seed(&zero_b, 0U);
+    PS_ASSERT(ps_prng_next_u32(&zero_a) == ps_prng_next_u32(&zero_b));
+
+    {
+        FILE *golden_file = fopen("tests/golden/prng_vectors.txt", "r");
+        char line[32];
+        size_t golden_index = 0;
+        PS_ASSERT(golden_file != NULL);
+        if (golden_file != NULL) {
+            ps_prng_seed(&a, 42U);
+            while (fgets(line, sizeof(line), golden_file) != NULL) {
+                unsigned int expected;
+                if (line[0] == '#' || sscanf(line, "%x", &expected) != 1) {
+                    continue;
+                }
+                PS_ASSERT(golden_index <
+                          sizeof(golden) / sizeof(golden[0]));
+                PS_ASSERT(ps_prng_next_u32(&a) ==
+                          (uint32_t)expected);
+                golden_index++;
+            }
+            fclose(golden_file);
+            PS_ASSERT(golden_index ==
+                      sizeof(golden) / sizeof(golden[0]));
+        }
+    }
+
+    ps_prng_seed(&a, 1234U);
+    for (i = 0; i < 1000U; i++) {
+        double unit = ps_prng_next_unit(&a);
+        float unit_float = ps_prng_next_float(&a);
+        int32_t bounded = ps_prng_next_int(&a, -10, 10);
+        double normal = ps_prng_next_normal(&a);
+        PS_ASSERT(unit >= 0.0 && unit < 1.0);
+        PS_ASSERT(unit_float >= 0.0F && unit_float < 1.0F);
+        PS_ASSERT(bounded >= -10 && bounded <= 10);
+        PS_ASSERT(isfinite(normal));
+    }
     return 0;
 }
 
