@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #include "phantomstub/error.h"
+#include "phantomstub/prng.h"
 
 typedef enum {
     PS_FAULT_NONE = 0,
@@ -37,9 +38,14 @@ typedef struct {
     double stuck_value;
     double minimum_value;
     double maximum_value;
+    double corruption_probability;
+    double last_value;
+    int has_last_value;
 } ps_fault_t;
 
 const char *ps_fault_kind_name(ps_fault_kind_t kind);
 ps_err_t ps_fault_init(ps_fault_t *fault, ps_fault_kind_t kind);
+ps_err_t ps_fault_apply_value(ps_fault_t *fault, double input,
+                              ps_prng_t *rng, double *out_value);
 
 #endif /* PHANTOMSTUB_FAULTS_H */
