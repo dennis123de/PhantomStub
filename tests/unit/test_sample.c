@@ -1217,6 +1217,33 @@ static int test_outcome_observer(void) {
     return 0;
 }
 
+static int test_resmgr_skeleton(void) {
+    ps_resmgr_t mgr;
+    ps_device_spec_t spec;
+    PS_ASSERT_EQ_INT(ps_resmgr_init(&mgr), PS_OK);
+    PS_ASSERT_EQ_INT(mgr.attached, 0);
+    PS_ASSERT_EQ_INT(ps_spec_init(&spec), PS_OK);
+    spec.path = "/dev/test0";
+    PS_ASSERT_EQ_INT(ps_resmgr_start(&mgr, &spec), PS_OK);
+    PS_ASSERT(mgr.attached);
+    PS_ASSERT(mgr.dispatch_running);
+    PS_ASSERT_EQ_INT(ps_resmgr_start(&mgr, &spec), PS_ERR_STATE);
+    PS_ASSERT_EQ_INT(ps_resmgr_dispatch(&mgr, 3), PS_OK);
+    PS_ASSERT_EQ_INT(ps_resmgr_open(&mgr), PS_OK);
+    PS_ASSERT_EQ_INT(mgr.open_count, 1);
+    PS_ASSERT_EQ_INT(ps_resmgr_close(&mgr), PS_OK);
+    PS_ASSERT_EQ_INT(mgr.open_count, 0);
+    PS_ASSERT_EQ_INT(ps_resmgr_close(&mgr), PS_ERR_STATE);
+    PS_ASSERT_EQ_INT(ps_resmgr_stop(&mgr), PS_OK);
+    PS_ASSERT_EQ_INT(ps_resmgr_dispatch(&mgr, 1), PS_ERR_STATE);
+    PS_ASSERT_EQ_INT(ps_resmgr_init(NULL), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_resmgr_start(NULL, &spec), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_resmgr_start(&mgr, NULL), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_resmgr_dispatch(&mgr, -1), PS_ERR_INVALID_ARG);
+    ps_spec_free(&spec);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -1257,5 +1284,6 @@ int main(void) {
     PS_RUN_TEST(test_proxy_forwarding);
     PS_RUN_TEST(test_proxy_fault_traffic);
     PS_RUN_TEST(test_demo_target);
+    PS_RUN_TEST(test_resmgr_skeleton);
     PS_TEST_SUMMARY();
 }
