@@ -484,7 +484,6 @@ static int test_spec_load_missing_name(void) {
     ps_device_spec_t spec;
     /* JSON with missing "name" field */
     PS_ASSERT_EQ_INT(ps_spec_load("specs/missing_name.json", &spec), PS_ERR_SPEC_MISSING_FIELD);
-    ps_spec_free(&spec);
     return 0;
 }
 
@@ -1240,7 +1239,6 @@ static int test_resmgr_skeleton(void) {
     PS_ASSERT_EQ_INT(ps_resmgr_start(NULL, &spec), PS_ERR_INVALID_ARG);
     PS_ASSERT_EQ_INT(ps_resmgr_start(&mgr, NULL), PS_ERR_INVALID_ARG);
     PS_ASSERT_EQ_INT(ps_resmgr_dispatch(&mgr, -1), PS_ERR_INVALID_ARG);
-    ps_spec_free(&spec);
     return 0;
 }
 
