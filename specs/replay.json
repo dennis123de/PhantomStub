@@ -1,0 +1,9 @@
+{
+  "name": "replay_sensor",
+  "path": "/dev/replay0",
+  "behavior": "replay",
+  "behavior_config": {
+    "replay_file": "specs/replay_trace.jsonl",
+    "loop": true
+  }
+}
