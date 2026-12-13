@@ -545,6 +545,9 @@ static int test_value_faults(void) {
                      PS_ERR_INVALID_ARG);
     PS_ASSERT_EQ_INT(ps_fault_init(NULL, PS_FAULT_STUCK_VALUE),
                      PS_ERR_INVALID_ARG);
+    return 0;
+}
+
 static int test_fault_trigger_engine(void) {
     ps_fault_t fault;
     ps_fault_trigger_t trigger;
