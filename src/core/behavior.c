@@ -342,11 +342,12 @@ ps_err_t ps_behavior_sample(const ps_behavior_t *beh, double t_sec,
             }
 
             index = (size_t)(position / beh->config.script_step_sec);
-            if (index >= beh->config.script_sample_count) {
+            if (index >= (size_t)beh->config.script_sample_count) {
                 value = beh->config.script_samples[
                     beh->config.script_sample_count - 1];
             } else if (!beh->config.script_interpolate ||
-                       index + 1 == beh->config.script_sample_count) {
+                       index + 1 ==
+                           (size_t)beh->config.script_sample_count) {
                 value = beh->config.script_samples[index];
             } else {
                 double local =

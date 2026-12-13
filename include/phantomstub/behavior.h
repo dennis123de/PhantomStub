@@ -2,6 +2,7 @@
 #define PHANTOMSTUB_BEHAVIOR_H
 
 #include "phantomstub/error.h"
+#include <stddef.h>
 
 typedef enum {
     PS_BEHAVIOR_CONSTANT = 0,
