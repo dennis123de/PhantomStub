@@ -2,7 +2,7 @@
 #include "test_harness.h"
 #include "phantomstub/phantomstub.h"
 
-static int test_timer_mock_clock(void) {
+int test_timer_mock_clock(void) {
     ps_behavior_config_t config;
     ps_behavior_t behavior;
     ps_device_state_machine_t state;
@@ -58,7 +58,7 @@ static int test_timer_mock_clock(void) {
     return 0;
 }
 
-static int test_timer_cadence_and_errors(void) {
+int test_timer_cadence_and_errors(void) {
     ps_behavior_config_t config;
     ps_behavior_t behavior;
     ps_device_state_machine_t state;
@@ -117,8 +117,3 @@ static int test_timer_cadence_and_errors(void) {
     return 0;
 }
 
-int main(void) {
-    PS_RUN_TEST(test_timer_mock_clock);
-    PS_RUN_TEST(test_timer_cadence_and_errors);
-    PS_TEST_SUMMARY();
-}

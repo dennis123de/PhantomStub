@@ -454,6 +454,9 @@ static int test_spec_load_missing_file(void) {
     return 0;
 }
 
+int test_timer_mock_clock(void);
+int test_timer_cadence_and_errors(void);
+
 static int test_scripted_spec(void) {
     ps_device_spec_t spec;
     ps_behavior_t behavior;
@@ -494,5 +497,7 @@ int main(void) {
     PS_RUN_TEST(test_spec_load_invalid_behavior);
     PS_RUN_TEST(test_spec_load_invalid_behavior_configs);
     PS_RUN_TEST(test_spec_load_missing_file);
+    PS_RUN_TEST(test_timer_mock_clock);
+    PS_RUN_TEST(test_timer_cadence_and_errors);
     PS_TEST_SUMMARY();
 }
