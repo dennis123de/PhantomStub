@@ -28,6 +28,9 @@ void ps_spec_free(ps_device_spec_t *spec) {
     free((void *)spec->behavior);
     free((void *)spec->behavior_config.script_samples);
     free((void *)spec->behavior_config.script_file);
+    free((void *)spec->behavior_config.replay_times_ns);
+    free((void *)spec->behavior_config.replay_values);
+    free((void *)spec->behavior_config.replay_file);
     spec->path = NULL;
     spec->name = NULL;
     spec->kind = PS_DEVICE_KIND_RESMGR;
@@ -434,6 +437,36 @@ ps_err_t ps_spec_load(const char *filename, ps_device_spec_t *spec) {
             if (err != PS_OK) {
                 cJSON_Delete(root);
                 return err;
+            }
+        }
+        if (strcmp(spec->behavior, "replay") == 0) {
+            cJSON *file_item =
+                cJSON_GetObjectItemCaseSensitive(config_item, "replay_file");
+            if (file_item == NULL) {
+                file_item =
+                    cJSON_GetObjectItemCaseSensitive(config_item, "file");
+            }
+            if (!cJSON_IsString(file_item) ||
+                cJSON_GetStringValue(file_item) == NULL ||
+                cJSON_GetStringValue(file_item)[0] == '\0') {
+                cJSON_Delete(root);
+                return PS_ERR_SPEC_INVALID_BEHAVIOR;
+            }
+            err = copy_string(file_item,
+                              &spec->behavior_config.replay_file);
+            if (err != PS_OK) {
+                cJSON_Delete(root);
+                return err;
+            }
+            cJSON *loop_item =
+                cJSON_GetObjectItemCaseSensitive(config_item, "loop");
+            if (loop_item != NULL) {
+                if (!cJSON_IsBool(loop_item)) {
+                    cJSON_Delete(root);
+                    return PS_ERR_SPEC_INVALID_BEHAVIOR;
+                }
+                spec->behavior_config.replay_loop =
+                    cJSON_IsTrue(loop_item) ? 1 : 0;
             }
         }
     }

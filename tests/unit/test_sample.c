@@ -766,6 +766,37 @@ static int test_trace_format(void) {
     return 0;
 }
 
+static int test_replay_behavior(void) {
+    ps_device_spec_t spec;
+    ps_behavior_t behavior;
+    double value;
+    PS_ASSERT_EQ_INT(ps_spec_load("specs/replay.json", &spec), PS_OK);
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior, PS_BEHAVIOR_REPLAY,
+                                             &spec.behavior_config),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 0.5, &value), PS_OK);
+    PS_ASSERT(fabs(value - 10.0) < 1e-12);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 1.5, &value), PS_OK);
+    PS_ASSERT(fabs(value - 20.0) < 1e-12);
+    ps_behavior_free(&behavior);
+    ps_spec_free(&spec);
+
+    PS_ASSERT_EQ_INT(ps_behavior_replay_init(&behavior,
+                                             "specs/malformed_replay.jsonl",
+                                             0),
+                     PS_ERR_PARSE);
+    PS_ASSERT_EQ_INT(ps_behavior_replay_init(NULL,
+                                             "specs/replay_trace.jsonl",
+                                             0),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_behavior_replay_init(&behavior,
+                                             "specs/missing_replay.jsonl",
+                                             0),
+                     PS_ERR_IO);
+    ps_behavior_free(&behavior);
+    return 0;
+}
+
 static int test_determinism(void) {
     ps_scenario_t scenario;
     ps_prng_t prng_a;
@@ -884,6 +915,7 @@ int main(void) {
     PS_RUN_TEST(test_scenario_format);
     PS_RUN_TEST(test_scenario_runner);
     PS_RUN_TEST(test_determinism);
+    PS_RUN_TEST(test_replay_behavior);
     PS_RUN_TEST(test_trace_format);
     PS_RUN_TEST(test_timer_mock_clock);
     PS_RUN_TEST(test_timer_cadence_and_errors);

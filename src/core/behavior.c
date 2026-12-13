@@ -15,7 +15,8 @@ static int is_supported_kind(ps_behavior_kind_t kind) {
            kind == PS_BEHAVIOR_RAMP ||
            kind == PS_BEHAVIOR_SINE ||
            kind == PS_BEHAVIOR_STEP ||
-           kind == PS_BEHAVIOR_SCRIPTED;
+           kind == PS_BEHAVIOR_SCRIPTED ||
+           kind == PS_BEHAVIOR_REPLAY;
 }
 
 static int is_valid_config(const ps_behavior_config_t *config) {
@@ -37,6 +38,14 @@ static int is_valid_config(const ps_behavior_config_t *config) {
         (config->script_file != NULL && config->script_file[0] == '\0')) {
         return 0;
     }
+    if ((config->replay_loop != 0 && config->replay_loop != 1) ||
+        (config->replay_count == 0U &&
+         (config->replay_times_ns != NULL || config->replay_values != NULL)) ||
+        (config->replay_count != 0U &&
+         (config->replay_times_ns == NULL || config->replay_values == NULL)) ||
+        (config->replay_file != NULL && config->replay_file[0] == '\0')) {
+        return 0;
+    }
     return 1;
 }
 
@@ -55,6 +64,11 @@ ps_err_t ps_behavior_config_init(ps_behavior_config_t *config) {
     config->script_loop = 0;
     config->script_interpolate = 0;
     config->script_file = NULL;
+    config->replay_times_ns = NULL;
+    config->replay_values = NULL;
+    config->replay_count = 0U;
+    config->replay_file = NULL;
+    config->replay_loop = 0;
     return PS_OK;
 }
 
@@ -72,6 +86,8 @@ ps_err_t ps_behavior_kind_parse(const char *name, ps_behavior_kind_t *out_kind) 
         *out_kind = PS_BEHAVIOR_STEP;
     } else if (strcmp(name, "scripted") == 0) {
         *out_kind = PS_BEHAVIOR_SCRIPTED;
+    } else if (strcmp(name, "replay") == 0) {
+        *out_kind = PS_BEHAVIOR_REPLAY;
     } else {
         return PS_ERR_SPEC_INVALID_BEHAVIOR;
     }
@@ -98,14 +114,13 @@ ps_err_t ps_behavior_init_config(ps_behavior_t *beh, ps_behavior_kind_t kind,
     ps_behavior_config_t copied_config;
     double *script_copy = NULL;
     char *script_file_copy = NULL;
+    uint64_t *replay_times_copy = NULL;
+    double *replay_values_copy = NULL;
 
     if (beh == NULL) {
         return PS_ERR_INVALID_ARG;
     }
     beh->initialized = 0;
-    if (kind == PS_BEHAVIOR_REPLAY) {
-        return PS_ERR_UNSUPPORTED;
-    }
     if (!is_supported_kind(kind)) {
         return PS_ERR_INVALID_ARG;
     }
@@ -120,6 +135,11 @@ ps_err_t ps_behavior_init_config(ps_behavior_t *beh, ps_behavior_kind_t kind,
         return PS_ERR_INVALID_ARG;
     }
     copied_config = *config;
+    if (kind == PS_BEHAVIOR_REPLAY &&
+        config->replay_file != NULL) {
+        return ps_behavior_replay_init(beh, config->replay_file,
+                                       config->replay_loop);
+    }
     if (kind == PS_BEHAVIOR_SCRIPTED) {
         if (config->script_file != NULL) {
             ps_err_t file_err;
@@ -141,6 +161,29 @@ ps_err_t ps_behavior_init_config(ps_behavior_t *beh, ps_behavior_kind_t kind,
         memcpy(script_copy, config->script_samples,
                config->script_sample_count * sizeof(*script_copy));
         copied_config.script_samples = script_copy;
+    }
+    if (kind == PS_BEHAVIOR_REPLAY) {
+        if (config->replay_count == 0U ||
+            config->replay_times_ns == NULL ||
+            config->replay_values == NULL) {
+            return PS_ERR_INVALID_ARG;
+        }
+        replay_times_copy = (uint64_t *)malloc(
+            config->replay_count * sizeof(*replay_times_copy));
+        replay_values_copy = (double *)malloc(
+            config->replay_count * sizeof(*replay_values_copy));
+        if (replay_times_copy == NULL || replay_values_copy == NULL) {
+            free(replay_times_copy);
+            free(replay_values_copy);
+            return PS_ERR_NOMEM;
+        }
+        memcpy(replay_times_copy, config->replay_times_ns,
+               config->replay_count * sizeof(*replay_times_copy));
+        memcpy(replay_values_copy, config->replay_values,
+               config->replay_count * sizeof(*replay_values_copy));
+        copied_config.replay_times_ns = replay_times_copy;
+        copied_config.replay_values = replay_values_copy;
+        copied_config.replay_file = NULL;
     }
     if (copied_config.script_file != NULL) {
         size_t len = strlen(copied_config.script_file) + 1;
@@ -187,6 +230,113 @@ ps_err_t ps_behavior_script_init(ps_behavior_t *beh, const double *samples,
     config.script_loop = loop;
     config.script_interpolate = interpolate;
     return ps_behavior_init_config(beh, PS_BEHAVIOR_SCRIPTED, &config);
+}
+
+ps_err_t ps_behavior_replay_init(ps_behavior_t *beh, const char *filename,
+                                 int loop) {
+    FILE *fp;
+    char *buffer;
+    long length;
+    size_t read_len;
+    cJSON *root;
+    cJSON *events;
+    cJSON *event;
+    cJSON *time_item;
+    cJSON *value_item;
+    uint64_t *times;
+    double *values;
+    size_t count;
+    size_t i = 0U;
+    ps_behavior_config_t config;
+    ps_err_t err;
+
+    if (beh == NULL || filename == NULL || filename[0] == '\0' ||
+        (loop != 0 && loop != 1)) {
+        return PS_ERR_INVALID_ARG;
+    }
+    fp = fopen(filename, "rb");
+    if (fp == NULL) {
+        return PS_ERR_IO;
+    }
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        fclose(fp);
+        return PS_ERR_IO;
+    }
+    length = ftell(fp);
+    if (length < 0 || fseek(fp, 0, SEEK_SET) != 0) {
+        fclose(fp);
+        return PS_ERR_IO;
+    }
+    buffer = (char *)malloc((size_t)length + 1);
+    if (buffer == NULL) {
+        fclose(fp);
+        return PS_ERR_NOMEM;
+    }
+    read_len = fread(buffer, 1U, (size_t)length, fp);
+    fclose(fp);
+    if (read_len != (size_t)length) {
+        free(buffer);
+        return PS_ERR_IO;
+    }
+    buffer[length] = '\0';
+    root = cJSON_Parse(buffer);
+    free(buffer);
+    if (root == NULL) {
+        return PS_ERR_PARSE;
+    }
+    events = cJSON_IsArray(root) ? root :
+             cJSON_GetObjectItemCaseSensitive(root, "events");
+    if (!cJSON_IsArray(events) ||
+        cJSON_GetArraySize(events) == 0) {
+        cJSON_Delete(root);
+        return PS_ERR_PARSE;
+    }
+    count = (size_t)cJSON_GetArraySize(events);
+    times = (uint64_t *)malloc(count * sizeof(*times));
+    values = (double *)malloc(count * sizeof(*values));
+    if (times == NULL || values == NULL) {
+        free(times);
+        free(values);
+        cJSON_Delete(root);
+        return PS_ERR_NOMEM;
+    }
+    cJSON_ArrayForEach(event, events) {
+        double number;
+        if (!cJSON_IsObject(event)) {
+            free(times);
+            free(values);
+            cJSON_Delete(root);
+            return PS_ERR_PARSE;
+        }
+        time_item = cJSON_GetObjectItemCaseSensitive(event, "timestamp_ns");
+        value_item = cJSON_GetObjectItemCaseSensitive(event, "value");
+        if (!cJSON_IsNumber(time_item) || !cJSON_IsNumber(value_item) ||
+            cJSON_GetNumberValue(time_item) < 0.0 ||
+            cJSON_GetNumberValue(time_item) > 18446744073709551615.0 ||
+            !isfinite(cJSON_GetNumberValue(value_item))) {
+            free(times);
+            free(values);
+            cJSON_Delete(root);
+            return PS_ERR_PARSE;
+        }
+        times[i] = (uint64_t)cJSON_GetNumberValue(time_item);
+        number = cJSON_GetNumberValue(value_item);
+        values[i] = number;
+        i++;
+    }
+    cJSON_Delete(root);
+    err = ps_behavior_config_init(&config);
+    if (err == PS_OK) {
+        config.replay_times_ns = times;
+        config.replay_values = values;
+        config.replay_count = count;
+        config.replay_file = NULL;
+        config.replay_loop = loop;
+        err = ps_behavior_init_config(beh, PS_BEHAVIOR_REPLAY, &config);
+    }
+    free(times);
+    free(values);
+    return err;
 }
 
 ps_err_t ps_behavior_script_load(ps_behavior_t *beh, const char *filename,
@@ -314,6 +464,44 @@ ps_err_t ps_behavior_sample(const ps_behavior_t *beh, double t_sec,
                         ? beh->config.offset
                         : beh->config.offset + beh->config.amplitude;
             break;
+        case PS_BEHAVIOR_REPLAY: {
+            uint64_t timestamp_ns;
+            size_t i;
+            double position_ns = t_sec * 1000000000.0;
+            if (beh->config.replay_count == 0U ||
+                beh->config.replay_times_ns == NULL ||
+                beh->config.replay_values == NULL) {
+                return PS_ERR_INVALID_ARG;
+            }
+            if (position_ns < 0.0) {
+                position_ns = 0.0;
+            }
+            if (position_ns > 18446744073709551615.0) {
+                position_ns = 18446744073709551615.0;
+            }
+            timestamp_ns = (uint64_t)position_ns;
+            if (beh->config.replay_loop &&
+                beh->config.replay_count != 0U) {
+                uint64_t duration =
+                    beh->config.replay_times_ns[
+                        beh->config.replay_count - 1U] -
+                    beh->config.replay_times_ns[0U];
+                if (duration != 0U &&
+                    timestamp_ns >= beh->config.replay_times_ns[0U]) {
+                    timestamp_ns =
+                        beh->config.replay_times_ns[0U] +
+                        (timestamp_ns - beh->config.replay_times_ns[0U]) %
+                        duration;
+                }
+            }
+            value = beh->config.replay_values[0U];
+            for (i = 0U; i < beh->config.replay_count; i++) {
+                if (timestamp_ns >= beh->config.replay_times_ns[i]) {
+                    value = beh->config.replay_values[i];
+                }
+            }
+            break;
+        }
         case PS_BEHAVIOR_SCRIPTED: {
             const double duration =
                 (double)beh->config.script_sample_count *
@@ -457,6 +645,9 @@ void ps_behavior_free(ps_behavior_t *beh) {
     if (beh->initialized) {
         free((void *)beh->config.script_samples);
         free((void *)beh->config.script_file);
+        free((void *)beh->config.replay_times_ns);
+        free((void *)beh->config.replay_values);
+        free((void *)beh->config.replay_file);
     }
     beh->kind = PS_BEHAVIOR_CONSTANT;
     beh->config.amplitude = 0.0;
@@ -469,5 +660,10 @@ void ps_behavior_free(ps_behavior_t *beh) {
     beh->config.script_loop = 0;
     beh->config.script_interpolate = 0;
     beh->config.script_file = NULL;
+    beh->config.replay_times_ns = NULL;
+    beh->config.replay_values = NULL;
+    beh->config.replay_count = 0U;
+    beh->config.replay_file = NULL;
+    beh->config.replay_loop = 0;
     beh->initialized = 0;
 }

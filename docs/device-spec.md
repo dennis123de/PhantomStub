@@ -75,6 +75,7 @@ For time `t` in seconds, the sources produce:
 | `sine` | `offset + amplitude * sin(2 * pi * frequency_hz * t)` |
 | `step` | `offset` when `t < period_sec`; otherwise `offset + amplitude` |
 | `scripted` | Indexed value from `values`; optional hold, interpolation, or looping |
+| `replay` | Samples timestamped in a recorded v1 JSONL trace |
 
 `scripted` accepts these `behavior_config` fields:
 
@@ -91,7 +92,10 @@ wrap by the sequence duration. Script arrays and files are validated as finite
 numbers; malformed values return `PS_ERR_SPEC_INVALID_BEHAVIOR` from the spec
 loader or `PS_ERR_PARSE` for a malformed script file.
 
-`replay` is reserved; the behavior API returns `PS_ERR_UNSUPPORTED` for it.
+Replay behavior accepts `replay_file` or `file` pointing to a trace JSONL/JSON
+object and `loop` to repeat at EOF. Timestamps are in nanoseconds. Before the
+first timestamp, replay holds the first value; at EOF it holds the last value
+unless looping is enabled.
 
 ## Timer-driven generation
 
@@ -149,7 +153,7 @@ Any other transition returns `PS_ERR_STATE` and is logged.
   "path": "string (required)",
   "kind": "\"resmgr\" | \"ipc\" (optional, default \"resmgr\")",
   "update_rate_hz": "integer >= 0 (optional, default 0)",
-  "behavior": "\"constant\" | \"ramp\" | \"sine\" | \"step\" | \"scripted\" | null (optional)",
+  "behavior": "\"constant\" | \"ramp\" | \"sine\" | \"step\" | \"scripted\" | \"replay\" | null (optional)",
   "behavior_config": {
     "amplitude": "number (optional, default 1.0)",
     "frequency_hz": "number > 0 (optional, default 1.0)",

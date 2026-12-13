@@ -27,6 +27,11 @@ typedef struct {
     int script_loop;
     int script_interpolate;
     const char *script_file;
+    uint64_t *replay_times_ns;
+    double *replay_values;
+    size_t replay_count;
+    const char *replay_file;
+    int replay_loop;
 } ps_behavior_config_t;
 
 typedef struct {
@@ -56,6 +61,8 @@ ps_err_t ps_behavior_script_init(ps_behavior_t *beh, const double *samples,
                                  int loop, int interpolate);
 ps_err_t ps_behavior_script_load(ps_behavior_t *beh, const char *filename,
                                  double step_sec, int loop, int interpolate);
+ps_err_t ps_behavior_replay_init(ps_behavior_t *beh, const char *filename,
+                                 int loop);
 ps_err_t ps_behavior_sample(const ps_behavior_t *beh, double t_sec,
                             double *out_value);
 void ps_behavior_free(ps_behavior_t *beh);
