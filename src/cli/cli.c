@@ -188,6 +188,23 @@ int ps_cli_run(const ps_cli_options_t *options) {
                 }
                 fclose(trace);
                 printf("Trace: %s\n", options->path);
+                if (options->output != NULL) {
+                    ps_report_t report;
+                    if (ps_report_init(&report) != PS_OK ||
+                        ps_report_generate(&report, 0U, "", options->path,
+                                           NULL, 0U) != PS_OK) {
+                        return 1;
+                    }
+                    if (strstr(options->output, ".json") != NULL) {
+                        if (ps_report_write_json(&report,
+                                                 options->output) != PS_OK) {
+                            return 1;
+                        }
+                    } else if (ps_report_write_text(&report,
+                                                    options->output) != PS_OK) {
+                        return 1;
+                    }
+                }
             }
             return 0;
     }
