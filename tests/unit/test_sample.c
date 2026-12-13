@@ -1242,6 +1242,78 @@ static int test_resmgr_skeleton(void) {
     return 0;
 }
 
+static int test_resmgr_read_write(void) {
+    ps_resmgr_t resmgr;
+    ps_device_spec_t spec;
+    ps_device_presence_t presence;
+    ps_device_state_machine_t state;
+    ps_behavior_t behavior;
+    ps_behavior_config_t config;
+    ps_fault_t fault;
+    unsigned char read_buffer[64];
+    const unsigned char write_buffer[] = {1U, 2U, 3U, 4U};
+    size_t read_size;
+    size_t written_size;
+
+    PS_ASSERT_EQ_INT(ps_resmgr_init(&resmgr), PS_OK);
+    PS_ASSERT_EQ_INT(ps_device_presence_init(&presence), PS_OK);
+    PS_ASSERT_EQ_INT(ps_device_state_init(&state), PS_OK);
+    PS_ASSERT_EQ_INT(ps_device_state_transition(&state,
+                                                PS_DEVICE_STATE_READY),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_behavior_config_init(&config), PS_OK);
+    config.offset = 12.0;
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior,
+                                             PS_BEHAVIOR_CONSTANT, &config),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, PS_FAULT_PARTIAL_READ), PS_OK);
+    PS_ASSERT_EQ_INT(ps_resmgr_read(&resmgr, &presence, &state, &behavior,
+                                     &fault, 0U, read_buffer,
+                                     sizeof(read_buffer), &read_size),
+                     PS_ERR_STATE);
+
+    PS_ASSERT_EQ_INT(ps_spec_init(&spec), PS_OK);
+    spec.path = "/dev/test11";
+    PS_ASSERT_EQ_INT(ps_resmgr_start(&resmgr, &spec), PS_OK);
+    PS_ASSERT_EQ_INT(ps_resmgr_read(&resmgr, &presence, &state, &behavior,
+                                     &fault, 0U, read_buffer,
+                                     sizeof(read_buffer), &read_size),
+                     PS_OK);
+    PS_ASSERT_EQ_INT((int)read_size, 8);
+    PS_ASSERT_EQ_INT(ps_resmgr_write(&resmgr, &presence, &state, 0U,
+                                     write_buffer, sizeof(write_buffer),
+                                     &written_size),
+                     PS_OK);
+    PS_ASSERT_EQ_INT((int)written_size, 4);
+
+    fault.active = 1;
+    fault.kind = PS_FAULT_PARTIAL_READ;
+    fault.read_bytes = 3U;
+    PS_ASSERT_EQ_INT(ps_resmgr_read(&resmgr, &presence, &state, &behavior,
+                                     &fault, 0U, read_buffer,
+                                     sizeof(read_buffer), &read_size),
+                     PS_OK);
+    PS_ASSERT_EQ_INT((int)read_size, 3);
+
+    PS_ASSERT_EQ_INT(ps_device_presence_disappear(&presence, &state), PS_OK);
+    PS_ASSERT_EQ_INT(ps_resmgr_read(&resmgr, &presence, &state, &behavior,
+                                     NULL, 0U, read_buffer,
+                                     sizeof(read_buffer), &read_size),
+                     PS_ERR_NOT_FOUND);
+    PS_ASSERT_EQ_INT(ps_resmgr_write(&resmgr, &presence, &state, 0U,
+                                     write_buffer, sizeof(write_buffer),
+                                     &written_size),
+                     PS_ERR_NOT_FOUND);
+
+    PS_ASSERT_EQ_INT(ps_resmgr_read(NULL, &presence, &state, &behavior,
+                                     NULL, 0U, read_buffer,
+                                     sizeof(read_buffer), &read_size),
+                     PS_ERR_INVALID_ARG);
+    ps_behavior_free(&behavior);
+    ps_resmgr_stop(&resmgr);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -1283,5 +1355,6 @@ int main(void) {
     PS_RUN_TEST(test_proxy_fault_traffic);
     PS_RUN_TEST(test_demo_target);
     PS_RUN_TEST(test_resmgr_skeleton);
+    PS_RUN_TEST(test_resmgr_read_write);
     PS_TEST_SUMMARY();
 }
