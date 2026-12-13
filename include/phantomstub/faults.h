@@ -23,6 +23,9 @@ typedef enum {
     PS_FAULT_EVENT_DROP
 } ps_fault_kind_t;
 
+#define PS_FAULT_EIO 5
+#define PS_FAULT_ETIMEDOUT 62
+
 /* Compatibility names retained for callers using the scaffold enum names. */
 #define PS_FAULT_ERRNO PS_FAULT_ERROR_CODE
 #define PS_FAULT_SHORT_READ PS_FAULT_PARTIAL_READ
@@ -72,5 +75,7 @@ void ps_fault_trigger_reset(ps_fault_trigger_t *trigger);
 ps_err_t ps_fault_reply_schedule(const ps_fault_t *fault,
                                  uint64_t now_ns, uint64_t timeout_ns,
                                  int *reply, uint64_t *reply_at_ns);
+ps_err_t ps_fault_apply_io(const ps_fault_t *fault, size_t requested_bytes,
+                           int *out_error, size_t *out_bytes);
 
 #endif /* PHANTOMSTUB_FAULTS_H */

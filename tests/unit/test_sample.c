@@ -478,6 +478,46 @@ static int test_scripted_spec(void) {
     return 0;
 }
 
+static int test_error_partial_read_faults(void) {
+    ps_fault_t fault;
+    int error;
+    size_t bytes;
+
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, PS_FAULT_ERROR_CODE), PS_OK);
+    fault.active = 1;
+    fault.error_code = PS_FAULT_EIO;
+    PS_ASSERT_EQ_INT(ps_fault_apply_io(&fault, 128U, &error, &bytes),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(error, PS_FAULT_EIO);
+    PS_ASSERT_EQ_INT((int)bytes, 0);
+
+    fault.error_code = PS_FAULT_ETIMEDOUT;
+    PS_ASSERT_EQ_INT(ps_fault_apply_io(&fault, 128U, &error, &bytes),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(error, PS_FAULT_ETIMEDOUT);
+    PS_ASSERT_EQ_INT((int)bytes, 0);
+
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, PS_FAULT_PARTIAL_READ), PS_OK);
+    fault.active = 1;
+    fault.read_bytes = 17U;
+    PS_ASSERT_EQ_INT(ps_fault_apply_io(&fault, 128U, &error, &bytes),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(error, 0);
+    PS_ASSERT_EQ_INT((int)bytes, 17);
+
+    fault.read_bytes = 129U;
+    PS_ASSERT_EQ_INT(ps_fault_apply_io(&fault, 128U, &error, &bytes),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_fault_apply_io(NULL, 128U, &error, &bytes),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, PS_FAULT_ERROR_CODE), PS_OK);
+    PS_ASSERT_EQ_INT(ps_fault_apply_io(&fault, 128U, &error, &bytes),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(error, 0);
+    PS_ASSERT_EQ_INT((int)bytes, 128);
+    return 0;
+}
+
 static int test_delay_never_reply_faults(void) {
     ps_fault_t fault;
     int reply;
@@ -809,6 +849,7 @@ int main(void) {
     PS_RUN_TEST(test_timer_cadence_and_errors);
     PS_RUN_TEST(test_fault_model_contract);
     PS_RUN_TEST(test_delay_never_reply_faults);
+    PS_RUN_TEST(test_error_partial_read_faults);
     PS_RUN_TEST(test_cli_contract);
     PS_TEST_SUMMARY();
 }
