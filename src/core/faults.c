@@ -252,6 +252,36 @@ ps_err_t ps_fault_reply_schedule(const ps_fault_t *fault,
     return PS_OK;
 }
 
+ps_err_t ps_fault_apply_io(const ps_fault_t *fault, size_t requested_bytes,
+                           int *out_error, size_t *out_bytes) {
+    if (fault == NULL || out_error == NULL || out_bytes == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    *out_error = 0;
+    *out_bytes = requested_bytes;
+    if (!fault->active) {
+        return PS_OK;
+    }
+    if (fault->kind == PS_FAULT_ERROR_CODE) {
+        if (fault->error_code != PS_FAULT_EIO &&
+            fault->error_code != PS_FAULT_ETIMEDOUT &&
+            fault->error_code <= 0) {
+            return PS_ERR_INVALID_ARG;
+        }
+        *out_error = fault->error_code;
+        *out_bytes = 0U;
+        return PS_OK;
+    }
+    if (fault->kind == PS_FAULT_PARTIAL_READ) {
+        if (fault->read_bytes > requested_bytes) {
+            return PS_ERR_INVALID_ARG;
+        }
+        *out_bytes = fault->read_bytes;
+        return PS_OK;
+    }
+    return PS_OK;
+}
+
 const char *ps_fault_kind_name(ps_fault_kind_t kind) {
     switch (kind) {
         case PS_FAULT_NONE:          return "none";
