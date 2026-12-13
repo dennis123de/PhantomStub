@@ -13,7 +13,7 @@ BUILD_DIR := build
 CORE_SRCS := $(wildcard src/core/*.c)
 MOCK_SRCS := $(wildcard src/host_mock/*.c)
 QNX_SRCS  := $(wildcard src/qnx/*.c)
-CLI_SRCS  := $(wildcard src/cli/*.c)
+CLI_SRCS  := src/cli/main.c
 CJSON_SRCS := $(wildcard third_party/cjson/*.c)
 
 HOST_LIB_SRCS := $(CORE_SRCS) $(MOCK_SRCS) $(CJSON_SRCS) src/cli/cli.c
