@@ -1,6 +1,10 @@
 #include <math.h>
-#include "test_harness.h"
 #include "phantomstub/phantomstub.h"
+
+#define PS_ASSERT(expression) \
+    do { if (!(expression)) { return 1; } } while (0)
+#define PS_ASSERT_EQ_INT(actual, expected) \
+    do { if ((actual) != (expected)) { return 1; } } while (0)
 
 int test_timer_mock_clock(void) {
     ps_behavior_config_t config;
