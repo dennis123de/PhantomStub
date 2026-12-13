@@ -1168,6 +1168,55 @@ static int test_demo_target(void) {
     return 0;
 }
 
+static int test_outcome_observer(void) {
+    ps_scenario_observation_t observation;
+    ps_scenario_expectation_t expectation;
+
+    PS_ASSERT_EQ_INT(ps_scenario_outcome_classify(
+                         PS_DEVICE_STATE_READY, 0, 0, 0),
+                     PS_OUTCOME_RECOVERED);
+    PS_ASSERT_EQ_INT(ps_scenario_outcome_classify(
+                         PS_DEVICE_STATE_DEGRADED, 0, 0, 0),
+                     PS_OUTCOME_DEGRADED);
+    PS_ASSERT_EQ_INT(ps_scenario_outcome_classify(
+                         PS_DEVICE_STATE_READY, 1, 0, 0),
+                     PS_OUTCOME_CRASHED);
+    PS_ASSERT_EQ_INT(ps_scenario_outcome_classify(
+                         PS_DEVICE_STATE_READY, 0, 1, 0),
+                     PS_OUTCOME_HUNG);
+    PS_ASSERT_EQ_INT(ps_scenario_outcome_classify(
+                         PS_DEVICE_STATE_READY, 0, 0, 1),
+                     PS_OUTCOME_WATCHDOG_FIRED);
+
+    PS_ASSERT_EQ_INT(ps_scenario_observe(&observation,
+                                         PS_DEVICE_STATE_READY,
+                                         42.0, 1, 3U, 1),
+                     PS_OK);
+    expectation.state = PS_DEVICE_STATE_READY;
+    expectation.state_enabled = 1;
+    expectation.minimum = 40.0;
+    expectation.maximum = 50.0;
+    expectation.value_bounds_enabled = 1;
+    expectation.require_fault = 1;
+    expectation.require_watchdog = 0;
+    PS_ASSERT_EQ_INT(ps_scenario_verify(&observation, &expectation), PS_OK);
+
+    expectation.require_fault = 1;
+    observation.fault_observed = 0;
+    PS_ASSERT_EQ_INT(ps_scenario_verify(&observation, &expectation),
+                     PS_ERR_NOT_FOUND);
+    expectation.require_fault = 0;
+    observation.last_value = 100.0;
+    PS_ASSERT_EQ_INT(ps_scenario_verify(&observation, &expectation),
+                     PS_ERR_PARSE);
+    PS_ASSERT_EQ_INT(ps_scenario_verify(NULL, &expectation),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_scenario_observe(NULL, PS_DEVICE_STATE_READY,
+                                         1.0, 1, 0U, 0),
+                     PS_ERR_INVALID_ARG);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -1182,6 +1231,7 @@ int main(void) {
     PS_RUN_TEST(test_device_state_machine);
     PS_RUN_TEST(test_device_disappear_reappear);
     PS_RUN_TEST(test_pulse_event_loss);
+    PS_RUN_TEST(test_outcome_observer);
     PS_RUN_TEST(test_spec_load_examples);
     PS_RUN_TEST(test_spec_load_missing_name);
     PS_RUN_TEST(test_spec_load_missing_path);
