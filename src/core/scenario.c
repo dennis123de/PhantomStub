@@ -313,6 +313,70 @@ void ps_scenario_free(ps_scenario_t *sc) {
     sc->step_ns = 0U;
 }
 
+ps_outcome_t ps_scenario_outcome_classify(
+    ps_device_state_t state, int crashed, int hung,
+    int watchdog_fired) {
+    if (crashed) {
+        return PS_OUTCOME_CRASHED;
+    }
+    if (watchdog_fired) {
+        return PS_OUTCOME_WATCHDOG_FIRED;
+    }
+    if (hung) {
+        return PS_OUTCOME_HUNG;
+    }
+    if (state == PS_DEVICE_STATE_DEGRADED) {
+        return PS_OUTCOME_DEGRADED;
+    }
+    return PS_OUTCOME_RECOVERED;
+}
+
+ps_err_t ps_scenario_observe(ps_scenario_observation_t *observation,
+                             ps_device_state_t final_state,
+                             double last_value, int value_valid,
+                             size_t trace_count, int fault_observed) {
+    ps_outcome_t outcome;
+    if (observation == NULL || !isfinite(last_value)) {
+        return PS_ERR_INVALID_ARG;
+    }
+    outcome = ps_scenario_outcome_classify(final_state,
+                                           final_state == PS_DEVICE_STATE_FAILED,
+                                           0, 0);
+    observation->outcome = outcome;
+    observation->final_state = final_state;
+    observation->last_value = last_value;
+    observation->value_valid = value_valid;
+    observation->trace_count = trace_count;
+    observation->fault_observed = fault_observed;
+    return PS_OK;
+}
+
+ps_err_t ps_scenario_verify(const ps_scenario_observation_t *observation,
+                            const ps_scenario_expectation_t *expectation) {
+    if (observation == NULL || expectation == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    if (expectation->state_enabled &&
+        observation->final_state != expectation->state) {
+        return PS_ERR_STATE;
+    }
+    if (expectation->value_bounds_enabled &&
+        (!observation->value_valid ||
+         observation->last_value < expectation->minimum ||
+         observation->last_value > expectation->maximum)) {
+        return PS_ERR_PARSE;
+    }
+    if (expectation->require_fault &&
+        !observation->fault_observed) {
+        return PS_ERR_NOT_FOUND;
+    }
+    if (expectation->require_watchdog &&
+        observation->outcome != PS_OUTCOME_WATCHDOG_FIRED) {
+        return PS_ERR_TIMEOUT;
+    }
+    return PS_OK;
+}
+
 ps_err_t ps_scenario_suite_run(const char **paths, size_t count,
                                const char *summary_path,
                                size_t *out_passed, size_t *out_failed) {
