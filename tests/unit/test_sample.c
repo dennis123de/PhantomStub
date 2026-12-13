@@ -278,6 +278,59 @@ static ps_err_t set_device_state_for_test(ps_device_state_machine_t *machine,
     return ps_device_state_transition(machine, PS_DEVICE_STATE_DEGRADED);
 }
 
+static int test_pulse_event_loss(void) {
+    ps_fault_t pulse;
+    ps_fault_t event;
+    ps_prng_t rng;
+    int dropped;
+    uint64_t delivery_ns;
+
+    PS_ASSERT_EQ_INT(ps_fault_init(&pulse, PS_FAULT_PULSE_DROP), PS_OK);
+    PS_ASSERT_EQ_INT(ps_fault_init(&event, PS_FAULT_EVENT_DROP), PS_OK);
+    pulse.active = 1;
+    pulse.probability = 1.0;
+    pulse.delay_ns = 25U;
+    event.active = 1;
+    event.probability = 0.0;
+    ps_prng_seed(&rng, 123U);
+
+    PS_ASSERT_EQ_INT(ps_fault_drop_evaluate(&pulse, &rng, &dropped), PS_OK);
+    PS_ASSERT(dropped);
+    PS_ASSERT_EQ_INT((int)pulse.dropped_count, 1);
+    PS_ASSERT_EQ_INT(ps_fault_drop_evaluate(&event, &rng, &dropped), PS_OK);
+    PS_ASSERT(!dropped);
+    PS_ASSERT_EQ_INT((int)event.delivered_count, 1);
+
+    pulse.probability = 0.0;
+    PS_ASSERT_EQ_INT(ps_fault_pulse_evaluate(&pulse, &rng, 100U,
+                                             &delivery_ns, &dropped),
+                     PS_OK);
+    PS_ASSERT(!dropped);
+    PS_ASSERT_EQ_INT((int)delivery_ns, 125);
+
+    pulse.probability = 1.0;
+    PS_ASSERT_EQ_INT(ps_fault_pulse_evaluate(&pulse, &rng, 100U,
+                                             &delivery_ns, &dropped),
+                     PS_OK);
+    PS_ASSERT(dropped);
+    PS_ASSERT_EQ_INT((int)delivery_ns, 0);
+
+    PS_ASSERT_EQ_INT(ps_fault_drop_evaluate(NULL, &rng, &dropped),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_fault_drop_evaluate(&pulse, NULL, &dropped),
+                     PS_ERR_INVALID_ARG);
+    pulse.probability = 2.0;
+    PS_ASSERT_EQ_INT(ps_fault_drop_evaluate(&pulse, &rng, &dropped),
+                     PS_ERR_INVALID_ARG);
+    pulse.probability = 0.5;
+    pulse.probability = 0.0;
+    pulse.delay_ns = 1U;
+    PS_ASSERT_EQ_INT(ps_fault_pulse_evaluate(&pulse, &rng, UINT64_MAX,
+                                             &delivery_ns, &dropped),
+                     PS_ERR_INVALID_ARG);
+    return 0;
+}
+
 static int test_device_disappear_reappear(void) {
     ps_device_presence_t presence;
     ps_device_state_machine_t machine;
@@ -1128,6 +1181,7 @@ int main(void) {
     PS_RUN_TEST(test_value_faults);
     PS_RUN_TEST(test_device_state_machine);
     PS_RUN_TEST(test_device_disappear_reappear);
+    PS_RUN_TEST(test_pulse_event_loss);
     PS_RUN_TEST(test_spec_load_examples);
     PS_RUN_TEST(test_spec_load_missing_name);
     PS_RUN_TEST(test_spec_load_missing_path);

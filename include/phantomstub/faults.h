@@ -45,6 +45,8 @@ typedef struct {
     double corruption_probability;
     double last_value;
     int has_last_value;
+    uint64_t dropped_count;
+    uint64_t delivered_count;
 } ps_fault_t;
 
 typedef struct {
@@ -77,5 +79,11 @@ ps_err_t ps_fault_reply_schedule(const ps_fault_t *fault,
                                  int *reply, uint64_t *reply_at_ns);
 ps_err_t ps_fault_apply_io(const ps_fault_t *fault, size_t requested_bytes,
                            int *out_error, size_t *out_bytes);
+ps_err_t ps_fault_drop_evaluate(ps_fault_t *fault, ps_prng_t *rng,
+                                int *out_dropped);
+ps_err_t ps_fault_pulse_evaluate(ps_fault_t *fault, ps_prng_t *rng,
+                                 uint64_t now_ns,
+                                 uint64_t *out_delivery_ns,
+                                 int *out_dropped);
 
 #endif /* PHANTOMSTUB_FAULTS_H */

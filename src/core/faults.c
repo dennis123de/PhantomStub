@@ -137,6 +137,8 @@ ps_err_t ps_fault_init(ps_fault_t *fault, ps_fault_kind_t kind) {
     fault->corruption_probability = 1.0;
     fault->last_value = 0.0;
     fault->has_last_value = 0;
+    fault->dropped_count = 0U;
+    fault->delivered_count = 0U;
     return PS_OK;
 }
 
@@ -279,6 +281,57 @@ ps_err_t ps_fault_apply_io(const ps_fault_t *fault, size_t requested_bytes,
         *out_bytes = fault->read_bytes;
         return PS_OK;
     }
+    return PS_OK;
+}
+
+ps_err_t ps_fault_drop_evaluate(ps_fault_t *fault, ps_prng_t *rng,
+                                int *out_dropped) {
+    int dropped;
+    if (fault == NULL || rng == NULL || out_dropped == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    if (fault->kind != PS_FAULT_PULSE_DROP &&
+        fault->kind != PS_FAULT_EVENT_DROP) {
+        return PS_ERR_INVALID_ARG;
+    }
+    if (!isfinite(fault->probability) ||
+        fault->probability < 0.0 ||
+        fault->probability > 1.0) {
+        return PS_ERR_INVALID_ARG;
+    }
+    dropped = fault->active &&
+              ps_prng_next_unit(rng) < fault->probability;
+    if (dropped) {
+        fault->dropped_count++;
+    } else {
+        fault->delivered_count++;
+    }
+    *out_dropped = dropped;
+    return PS_OK;
+}
+
+ps_err_t ps_fault_pulse_evaluate(ps_fault_t *fault, ps_prng_t *rng,
+                                 uint64_t now_ns,
+                                 uint64_t *out_delivery_ns,
+                                 int *out_dropped) {
+    int dropped;
+    ps_err_t err;
+    if (fault == NULL || out_delivery_ns == NULL || out_dropped == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    err = ps_fault_drop_evaluate(fault, rng, &dropped);
+    if (err != PS_OK) {
+        return err;
+    }
+    *out_dropped = dropped;
+    if (dropped) {
+        *out_delivery_ns = 0U;
+        return PS_OK;
+    }
+    if (UINT64_MAX - now_ns < fault->delay_ns) {
+        return PS_ERR_INVALID_ARG;
+    }
+    *out_delivery_ns = now_ns + fault->delay_ns;
     return PS_OK;
 }
 
