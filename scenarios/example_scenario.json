@@ -1,6 +1,28 @@
 {
-  "name": "example_scenario",
-  "seed": 12345,
-  "events": [],
-  "comment": "Placeholder scenario; format will be defined in Issue #27"
+  "name": "scripted_hold_check",
+  "seed": 1234,
+  "device": "specs/scripted.json",
+  "duration_ns": 3000000000,
+  "step_ns": 10000000,
+  "timeline": [
+    {
+      "at_ns": 500000000,
+      "kind": "fault",
+      "action": "stuck_value",
+      "stuck_value": 42.0
+    },
+    {
+      "at_ns": 2000000000,
+      "kind": "state",
+      "action": "ready"
+    }
+  ],
+  "expected": [
+    {
+      "at_ns": 2500000000,
+      "kind": "value",
+      "minimum": 40.0,
+      "maximum": 44.0
+    }
+  ]
 }

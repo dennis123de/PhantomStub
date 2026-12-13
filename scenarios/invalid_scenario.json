@@ -1,0 +1,7 @@
+{
+  "name": "invalid",
+  "seed": -1,
+  "device": "specs/example_imu.json",
+  "duration_ns": 1000,
+  "step_ns": 10
+}
