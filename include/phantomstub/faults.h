@@ -6,6 +6,7 @@
 
 #include "phantomstub/error.h"
 #include "phantomstub/prng.h"
+#include "phantomstub/device_state.h"
 
 typedef enum {
     PS_FAULT_NONE = 0,
@@ -43,9 +44,29 @@ typedef struct {
     int has_last_value;
 } ps_fault_t;
 
+typedef struct {
+    ps_fault_t *fault;
+    uint64_t start_ns;
+    uint64_t end_ns;
+    uint64_t call_start;
+    uint64_t call_end;
+    ps_device_state_t state;
+    ps_device_state_t target_state;
+    double probability;
+    uint64_t call_count;
+    int state_match_enabled;
+    int probability_enabled;
+    int fired;
+} ps_fault_trigger_t;
+
 const char *ps_fault_kind_name(ps_fault_kind_t kind);
 ps_err_t ps_fault_init(ps_fault_t *fault, ps_fault_kind_t kind);
 ps_err_t ps_fault_apply_value(ps_fault_t *fault, double input,
                               ps_prng_t *rng, double *out_value);
+ps_err_t ps_fault_trigger_init(ps_fault_trigger_t *trigger, ps_fault_t *fault);
+ps_err_t ps_fault_trigger_evaluate(ps_fault_trigger_t *trigger,
+                                   ps_device_state_machine_t *machine,
+                                   uint64_t now_ns, ps_prng_t *rng);
+void ps_fault_trigger_reset(ps_fault_trigger_t *trigger);
 
 #endif /* PHANTOMSTUB_FAULTS_H */

@@ -548,6 +548,73 @@ static int test_value_faults(void) {
     return 0;
 }
 
+static int test_fault_trigger_engine(void) {
+    ps_fault_t fault;
+    ps_fault_trigger_t trigger;
+    ps_device_state_machine_t machine;
+    ps_prng_t rng;
+    ps_device_state_t state;
+
+    fault.kind = PS_FAULT_DELAY;
+    fault.active = 0;
+    PS_ASSERT_EQ_INT(ps_device_state_init(&machine), PS_OK);
+    PS_ASSERT_EQ_INT(ps_device_state_transition(&machine,
+                                                PS_DEVICE_STATE_READY),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_fault_trigger_init(&trigger, &fault), PS_OK);
+    trigger.start_ns = 100U;
+    trigger.end_ns = 200U;
+    trigger.call_start = 2U;
+    trigger.call_end = 2U;
+    trigger.state_match_enabled = 1;
+    trigger.state = PS_DEVICE_STATE_READY;
+    trigger.target_state = PS_DEVICE_STATE_DEGRADED;
+
+    PS_ASSERT_EQ_INT(ps_fault_trigger_evaluate(&trigger, &machine, 100U, NULL),
+                     PS_OK);
+    PS_ASSERT(!fault.active);
+    PS_ASSERT_EQ_INT(ps_fault_trigger_evaluate(&trigger, &machine, 150U, NULL),
+                     PS_OK);
+    PS_ASSERT(fault.active);
+    PS_ASSERT(trigger.fired);
+    PS_ASSERT_EQ_INT(ps_device_state_get(&machine, &state), PS_OK);
+    PS_ASSERT_EQ_INT(state, PS_DEVICE_STATE_DEGRADED);
+
+    PS_ASSERT_EQ_INT(ps_fault_trigger_evaluate(&trigger, &machine, 201U, NULL),
+                     PS_OK);
+    PS_ASSERT(!fault.active);
+
+    ps_fault_trigger_reset(&trigger);
+    PS_ASSERT_EQ_INT(trigger.call_count, 0U);
+    PS_ASSERT(!fault.active);
+
+    PS_ASSERT_EQ_INT(ps_device_state_transition(&machine,
+                                                PS_DEVICE_STATE_READY),
+                     PS_OK);
+    ps_prng_seed(&rng, 99U);
+    trigger.start_ns = 0U;
+    trigger.end_ns = 0U;
+    trigger.call_start = 0U;
+    trigger.call_end = 0U;
+    trigger.state_match_enabled = 0;
+    trigger.probability_enabled = 1;
+    trigger.probability = 1.0;
+    trigger.target_state = PS_DEVICE_STATE_READY;
+    PS_ASSERT_EQ_INT(ps_fault_trigger_evaluate(&trigger, &machine, 300U, &rng),
+                     PS_OK);
+    PS_ASSERT(fault.active);
+    trigger.probability = 0.0;
+    PS_ASSERT_EQ_INT(ps_fault_trigger_evaluate(&trigger, &machine, 301U, &rng),
+                     PS_OK);
+    PS_ASSERT(!fault.active);
+
+    PS_ASSERT_EQ_INT(ps_fault_trigger_init(NULL, &fault), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_fault_trigger_evaluate(NULL, &machine, 0U, &rng),
+                     PS_ERR_INVALID_ARG);
+    ps_fault_trigger_reset(NULL);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -568,6 +635,7 @@ int main(void) {
     PS_RUN_TEST(test_spec_load_invalid_behavior);
     PS_RUN_TEST(test_spec_load_invalid_behavior_configs);
     PS_RUN_TEST(test_spec_load_missing_file);
+    PS_RUN_TEST(test_fault_trigger_engine);
     PS_RUN_TEST(test_timer_mock_clock);
     PS_RUN_TEST(test_timer_cadence_and_errors);
     PS_RUN_TEST(test_fault_model_contract);

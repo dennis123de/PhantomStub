@@ -1,4 +1,102 @@
 #include "phantomstub/faults.h"
+#include <math.h>
+#include <stddef.h>
+
+ps_err_t ps_fault_trigger_init(ps_fault_trigger_t *trigger, ps_fault_t *fault) {
+    if (trigger == NULL || fault == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    trigger->fault = fault;
+    trigger->start_ns = 0U;
+    trigger->end_ns = 0U;
+    trigger->call_start = 0U;
+    trigger->call_end = 0U;
+    trigger->state = PS_DEVICE_STATE_READY;
+    trigger->target_state = PS_DEVICE_STATE_READY;
+    trigger->probability = 1.0;
+    trigger->call_count = 0U;
+    trigger->state_match_enabled = 0;
+    trigger->probability_enabled = 0;
+    trigger->fired = 0;
+    fault->active = 0;
+    return PS_OK;
+}
+
+void ps_fault_trigger_reset(ps_fault_trigger_t *trigger) {
+    if (trigger == NULL) {
+        return;
+    }
+    trigger->call_count = 0U;
+    trigger->fired = 0;
+    if (trigger->fault != NULL) {
+        trigger->fault->active = 0;
+    }
+}
+
+ps_err_t ps_fault_trigger_evaluate(ps_fault_trigger_t *trigger,
+                                   ps_device_state_machine_t *machine,
+                                   uint64_t now_ns, ps_prng_t *rng) {
+    ps_device_state_t current;
+    ps_err_t err;
+    int time_match = 1;
+    int count_match = 1;
+    int state_match = 1;
+    int probability_match = 1;
+
+    if (trigger == NULL || trigger->fault == NULL || machine == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    if (!isfinite(trigger->probability) ||
+        trigger->probability < 0.0 ||
+        trigger->probability > 1.0) {
+        return PS_ERR_INVALID_ARG;
+    }
+    err = ps_device_state_get(machine, &current);
+    if (err != PS_OK) {
+        return err;
+    }
+    trigger->call_count++;
+    if (trigger->end_ns != 0U && now_ns > trigger->end_ns) {
+        trigger->fault->active = 0;
+        return PS_OK;
+    }
+    if (trigger->start_ns != 0U) {
+        time_match = now_ns >= trigger->start_ns;
+    }
+    if (trigger->end_ns != 0U) {
+        time_match = time_match && now_ns <= trigger->end_ns;
+    }
+    if (trigger->call_start != 0U ||
+        trigger->call_end != 0U) {
+        count_match =
+            trigger->call_count >= trigger->call_start &&
+            (trigger->call_end == 0U ||
+             trigger->call_count <= trigger->call_end);
+    }
+    if (trigger->state_match_enabled) {
+        state_match = current == trigger->state;
+    }
+    if (trigger->probability_enabled) {
+        if (rng == NULL) {
+            return PS_ERR_INVALID_ARG;
+        }
+        probability_match =
+            ps_prng_next_unit(rng) < trigger->probability;
+    }
+    if (time_match && count_match && state_match && probability_match) {
+        trigger->fault->active = 1;
+        trigger->fired = 1;
+        if (trigger->target_state != current) {
+            err = ps_device_state_transition(machine, trigger->target_state);
+            if (err != PS_OK) {
+                return err;
+            }
+        }
+    } else {
+        trigger->fault->active = 0;
+    }
+    return PS_OK;
+}
 
 #include <math.h>
 #include <stddef.h>
