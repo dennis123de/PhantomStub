@@ -1,7 +1,7 @@
 #include "demo_target.h"
 
 #include <stdio.h>
-#include <stdlib>
+#include <stdlib.h>
 
 int main(int argc, char **argv) {
     demo_target_t target;

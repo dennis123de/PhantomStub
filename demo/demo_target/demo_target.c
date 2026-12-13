@@ -1,6 +1,7 @@
 #include "demo_target.h"
 
 #include <math.h>
+#include <stddef.h>
 
 int demo_target_init(demo_target_t *target, double minimum,
                      double maximum, double fallback,
