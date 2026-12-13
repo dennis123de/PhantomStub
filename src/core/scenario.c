@@ -1,5 +1,10 @@
 #include "phantomstub/scenario.h"
 #include "cJSON.h"
+#include "phantomstub/behavior.h"
+#include "phantomstub/device_state.h"
+#include "phantomstub/spec.h"
+#include "phantomstub/trace.h"
+#include "phantomstub/os.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,10 +26,90 @@ ps_err_t ps_scenario_init(ps_scenario_t *sc, uint64_t seed) {
 }
 
 ps_err_t ps_scenario_run(ps_scenario_t *sc) {
+    ps_device_spec_t spec;
+    ps_behavior_t behavior;
+    ps_device_state_machine_t state;
+    ps_behavior_timer_t timer;
+    ps_behavior_kind_t kind;
+    ps_trace_event_t trace;
+    uint64_t now;
+    double value;
+    int updated;
+    ps_err_t err;
+
     if (sc == NULL) {
         return PS_ERR_INVALID_ARG;
     }
-    return PS_OK;
+    if (sc->device_ref == NULL || sc->device_ref[0] == '\0' ||
+        sc->duration_ns == 0U || sc->step_ns == 0U) {
+        return PS_ERR_INVALID_ARG;
+    }
+    err = ps_spec_load(sc->device_ref, &spec);
+    if (err != PS_OK) {
+        return err;
+    }
+    if (spec.behavior == NULL) {
+        kind = PS_BEHAVIOR_CONSTANT;
+    } else {
+        err = ps_behavior_kind_parse(spec.behavior, &kind);
+        if (err != PS_OK) {
+            ps_spec_free(&spec);
+            return err;
+        }
+    }
+    err = ps_behavior_init_config(&behavior, kind,
+                                  &spec.behavior_config);
+    if (err != PS_OK) {
+        ps_spec_free(&spec);
+        return err;
+    }
+    err = ps_device_state_init(&state);
+    if (err == PS_OK) {
+        err = ps_device_state_transition(&state, PS_DEVICE_STATE_READY);
+    }
+    if (err != PS_OK) {
+        ps_behavior_free(&behavior);
+        ps_spec_free(&spec);
+        return err;
+    }
+    err = ps_behavior_timer_init(&timer, &behavior, &state,
+                                 spec.update_rate_hz == 0
+                                     ? 1U
+                                     : (uint32_t)spec.update_rate_hz);
+    if (err != PS_OK) {
+        ps_behavior_free(&behavior);
+        ps_spec_free(&spec);
+        return err;
+    }
+
+#ifdef PHANTOMSTUB_HOST
+    ps_os_mock_set_now_ns(0U);
+#endif
+    now = 0U;
+    while (now <= sc->duration_ns) {
+        err = ps_behavior_timer_update(&timer, &value, &updated);
+        if (err != PS_OK) {
+            break;
+        }
+        if (updated) {
+            trace.timestamp_ns = now;
+            trace.event_type = 1;
+            err = ps_trace_record(&trace);
+            if (err != PS_OK) {
+                break;
+            }
+        }
+        if (sc->duration_ns - now < sc->step_ns) {
+            break;
+        }
+        now += sc->step_ns;
+#ifdef PHANTOMSTUB_HOST
+        ps_os_mock_set_now_ns(now);
+#endif
+    }
+    ps_behavior_free(&behavior);
+    ps_spec_free(&spec);
+    return err;
 }
 
 static ps_err_t copy_scenario_string(const cJSON *item, const char **out) {

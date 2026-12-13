@@ -636,6 +636,17 @@ static int test_scenario_format(void) {
     PS_ASSERT_EQ_INT(ps_scenario_load("specs/does_not_exist.json", &scenario),
                      PS_ERR_IO);
     ps_scenario_free(NULL);
+static int test_scenario_runner(void) {
+    ps_scenario_t scenario;
+    PS_ASSERT_EQ_INT(ps_scenario_init(&scenario, 1234U), PS_OK);
+    scenario.device_ref = "specs/imu.json";
+    scenario.duration_ns = 300000000ULL;
+    scenario.step_ns = 10000000ULL;
+    PS_ASSERT_EQ_INT(ps_scenario_run(&scenario), PS_OK);
+
+    PS_ASSERT_EQ_INT(ps_scenario_init(&scenario, 1234U), PS_OK);
+    PS_ASSERT_EQ_INT(ps_scenario_run(&scenario), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_scenario_run(NULL), PS_ERR_INVALID_ARG);
     return 0;
 }
 
@@ -661,6 +672,7 @@ int main(void) {
     PS_RUN_TEST(test_spec_load_missing_file);
     PS_RUN_TEST(test_fault_trigger_engine);
     PS_RUN_TEST(test_scenario_format);
+    PS_RUN_TEST(test_scenario_runner);
     PS_RUN_TEST(test_timer_mock_clock);
     PS_RUN_TEST(test_timer_cadence_and_errors);
     PS_RUN_TEST(test_fault_model_contract);
