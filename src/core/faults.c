@@ -1,5 +1,6 @@
 #include "phantomstub/faults.h"
 #include <math.h>
+#include <stddef.h>
 
 ps_err_t ps_fault_trigger_init(ps_fault_trigger_t *trigger, ps_fault_t *fault) {
     if (trigger == NULL || fault == NULL) {
