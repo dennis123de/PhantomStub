@@ -1,16 +1,12 @@
 #include "phantomstub/phantomstub.h"
-#include <stdio.h>
-#include <string.h>
-
-static void print_usage(const char *prog) {
-    printf("Usage: %s [--version] <validate|run|list-faults|report>\n", prog);
-}
+#include "phantomstub/cli.h"
 
 int main(int argc, char **argv) {
-    if (argc >= 2 && strcmp(argv[1], "--version") == 0) {
-        printf("phantomstub %s\n", PHANTOMSTUB_VERSION);
-        return 0;
+    ps_cli_options_t options;
+    ps_err_t err = ps_cli_parse(argc, argv, &options);
+    if (err != PS_OK) {
+        ps_cli_print_help((argc > 0) ? argv[0] : "phantomstub");
+        return 2;
     }
-    print_usage((argc > 0 && argv[0] != NULL) ? argv[0] : "phantomstub");
-    return 0;
+    return ps_cli_run(&options);
 }

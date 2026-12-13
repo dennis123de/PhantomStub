@@ -700,6 +700,39 @@ static int test_scenario_runner(void) {
     return 0;
 }
 
+static int test_cli_contract(void) {
+    ps_cli_options_t options;
+    char *validate_argv[] = {
+        "phantomstub", "validate", "specs/imu.json"
+    };
+    char *run_argv[] = {
+        "phantomstub", "run", "scenarios/example_scenario.json",
+        "--seed", "99", "--output", "build/test_trace.bin", "--ci"
+    };
+    char *bad_argv[] = {"phantomstub", "run"};
+    char *help_argv[] = {"phantomstub", "--help"};
+
+    PS_ASSERT_EQ_INT(ps_cli_parse(3, validate_argv, &options), PS_OK);
+    PS_ASSERT_EQ_INT(options.command, PS_CLI_VALIDATE);
+    PS_ASSERT(strcmp(options.path, "specs/imu.json") == 0);
+    PS_ASSERT_EQ_INT(ps_cli_run(&options), 0);
+
+    PS_ASSERT_EQ_INT(ps_cli_parse(8, run_argv, &options), PS_OK);
+    PS_ASSERT_EQ_INT(options.command, PS_CLI_RUN);
+    PS_ASSERT(options.seed_set);
+    PS_ASSERT(options.seed == 99U);
+    PS_ASSERT(options.ci);
+    PS_ASSERT_EQ_INT(ps_cli_run(&options), 0);
+
+    PS_ASSERT_EQ_INT(ps_cli_parse(2, bad_argv, &options),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_cli_parse(2, help_argv, &options), PS_OK);
+    PS_ASSERT_EQ_INT(options.command, PS_CLI_HELP);
+    PS_ASSERT_EQ_INT(ps_cli_parse(1, help_argv, NULL),
+                     PS_ERR_INVALID_ARG);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -727,5 +760,6 @@ int main(void) {
     PS_RUN_TEST(test_timer_mock_clock);
     PS_RUN_TEST(test_timer_cadence_and_errors);
     PS_RUN_TEST(test_fault_model_contract);
+    PS_RUN_TEST(test_cli_contract);
     PS_TEST_SUMMARY();
 }
