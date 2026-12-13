@@ -636,6 +636,9 @@ static int test_scenario_format(void) {
     PS_ASSERT_EQ_INT(ps_scenario_load("specs/does_not_exist.json", &scenario),
                      PS_ERR_IO);
     ps_scenario_free(NULL);
+    return 0;
+}
+
 static int test_scenario_runner(void) {
     ps_scenario_t scenario;
     PS_ASSERT_EQ_INT(ps_scenario_init(&scenario, 1234U), PS_OK);
