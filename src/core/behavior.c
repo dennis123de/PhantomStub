@@ -102,9 +102,6 @@ ps_err_t ps_behavior_init_config(ps_behavior_t *beh, ps_behavior_kind_t kind,
     if (beh == NULL) {
         return PS_ERR_INVALID_ARG;
     }
-    if (beh->initialized) {
-        ps_behavior_free(beh);
-    }
     beh->initialized = 0;
     if (kind == PS_BEHAVIOR_REPLAY) {
         return PS_ERR_UNSUPPORTED;
@@ -126,7 +123,6 @@ ps_err_t ps_behavior_init_config(ps_behavior_t *beh, ps_behavior_kind_t kind,
     if (kind == PS_BEHAVIOR_SCRIPTED) {
         if (config->script_file != NULL) {
             ps_err_t file_err;
-            ps_behavior_free(beh);
             file_err = ps_behavior_script_load(beh, config->script_file,
                                                config->script_step_sec,
                                                config->script_loop,
