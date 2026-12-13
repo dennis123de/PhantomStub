@@ -7,6 +7,8 @@ ps_err_t ps_scenario_init(ps_scenario_t *sc, uint64_t seed) {
     }
     sc->seed = seed;
     sc->name = NULL;
+    sc->faults = NULL;
+    sc->fault_count = 0U;
     return PS_OK;
 }
 

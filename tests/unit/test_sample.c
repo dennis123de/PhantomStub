@@ -478,6 +478,36 @@ static int test_scripted_spec(void) {
     return 0;
 }
 
+static int test_fault_model_contract(void) {
+    ps_fault_t fault;
+    ps_scenario_t scenario;
+    static const ps_fault_kind_t kinds[] = {
+        PS_FAULT_DELAY, PS_FAULT_NEVER_REPLY, PS_FAULT_ERROR_CODE,
+        PS_FAULT_PARTIAL_READ, PS_FAULT_STUCK_VALUE,
+        PS_FAULT_OUT_OF_RANGE, PS_FAULT_CORRUPT_VALUE,
+        PS_FAULT_DISAPPEAR, PS_FAULT_REAPPEAR,
+        PS_FAULT_PULSE_DROP, PS_FAULT_EVENT_DROP
+    };
+    size_t i;
+
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, PS_FAULT_NONE), PS_OK);
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, (ps_fault_kind_t)99),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_fault_init(NULL, PS_FAULT_NONE),
+                     PS_ERR_INVALID_ARG);
+    for (i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
+        PS_ASSERT_EQ_INT(ps_fault_init(&fault, kinds[i]), PS_OK);
+        PS_ASSERT(strcmp(ps_fault_kind_name(kinds[i]), "unknown") != 0);
+    }
+    PS_ASSERT(strcmp(ps_fault_kind_name(PS_FAULT_ERRNO), "error_code") == 0);
+    PS_ASSERT(strcmp(ps_fault_kind_name(PS_FAULT_SHORT_READ),
+                     "partial_read") == 0);
+    PS_ASSERT_EQ_INT(ps_scenario_init(&scenario, 42U), PS_OK);
+    PS_ASSERT(scenario.faults == NULL);
+    PS_ASSERT_EQ_INT((int)scenario.fault_count, 0);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -499,5 +529,6 @@ int main(void) {
     PS_RUN_TEST(test_spec_load_missing_file);
     PS_RUN_TEST(test_timer_mock_clock);
     PS_RUN_TEST(test_timer_cadence_and_errors);
+    PS_RUN_TEST(test_fault_model_contract);
     PS_TEST_SUMMARY();
 }
