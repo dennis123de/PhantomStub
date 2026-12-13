@@ -105,6 +105,18 @@ deterministic.
 Timer updates are allowed in `ready` and `degraded` states. `init` and `failed`
 states return `PS_ERR_STATE`. An update before the next interval is successful
 but reports `out_updated == 0`; an interval update reports `out_updated == 1`.
+## Fault Catalogue and Scenario Contract
+
+Device specs and scenarios use the canonical fault names documented in
+`docs/fault-catalogue.md`: `delay`, `never_reply`, `error_code`,
+`partial_read`, `stuck_value`, `out_of_range`, `corrupt_value`, `disappear`,
+`reappear`, `pulse_drop`, and `event_drop`.
+
+Fault activation is coordinated with device lifecycle states. Temporary timing,
+reply, data, and event faults may apply in `ready` or `degraded`; persistent
+device disappearance or fatal errors move a device to `failed`. Recovery uses
+`degraded -> ready` or `failed -> init -> ready` according to the existing
+state-transition contract.
 
 ## Device States
 
