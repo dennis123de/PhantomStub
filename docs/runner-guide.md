@@ -62,3 +62,35 @@ then pass the latter to the evidence collector:
 
 Attach the archive to issue #5. This smoke test is a foreground process; clean
 signal-driven path detachment is covered separately by issue #15.
+
+## Issue #13: concurrent clients
+
+With the hello resource manager running, build the test client for the same
+target architecture:
+
+```sh
+make qnx-multiclient-aarch64le
+# or
+make qnx-multiclient-x86_64
+```
+
+Copy and run the matching `qnx_multiclient` binary on the target:
+
+```sh
+./qnx_multiclient_aarch64le > build/multiclient_output.txt 2>&1
+# or ./qnx_multiclient_x86_64 > build/multiclient_output.txt 2>&1
+```
+
+The client starts two threads. Each opens `/dev/phantom_hello`, reads the
+complete greeting through its own descriptor, and closes it. Both must finish
+with `PASS: two concurrent clients read independent full greetings`. The
+server's extended OCB also keeps a per-open read counter; the QNX iofunc layer
+provides per-OCB locking, while its default attribute locking protects shared
+resource attributes.
+
+Collect the captured client output and attach the resulting archive to issue
+#13:
+
+```sh
+./tools/collect_evidence.sh 13 build/multiclient_output.txt
+```
