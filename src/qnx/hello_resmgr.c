@@ -1,5 +1,6 @@
 /* Minimal QNX resource-manager smoke test for issue #5. */
 #include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +16,12 @@
 static resmgr_connect_funcs_t connect_funcs;
 static resmgr_io_funcs_t io_funcs;
 static iofunc_attr_t attr;
+static volatile sig_atomic_t shutdown_requested;
+
+static void request_shutdown(int signal_number) {
+    (void)signal_number;
+    shutdown_requested = 1;
+}
 
 static int hello_read(resmgr_context_t *ctp, io_read_t *msg,
                       RESMGR_OCB_T *ocb) {
@@ -59,7 +66,18 @@ int main(void) {
     resmgr_attr_t resmgr_attr;
     iofunc_mount_t mount;
     dispatch_context_t *ctp;
+    struct sigaction action;
     int id;
+    int exit_status = EXIT_SUCCESS;
+
+    memset(&action, 0, sizeof(action));
+    action.sa_handler = request_shutdown;
+    sigemptyset(&action.sa_mask);
+    if (sigaction(SIGINT, &action, NULL) == -1 ||
+        sigaction(SIGTERM, &action, NULL) == -1) {
+        perror("sigaction");
+        return EXIT_FAILURE;
+    }
 
     dpp = dispatch_create();
     if (dpp == NULL) {
@@ -88,17 +106,31 @@ int main(void) {
         dispatch_destroy(dpp);
         return EXIT_FAILURE;
     }
-    while (dispatch_block(ctp) != NULL) {
+    while (!shutdown_requested) {
+        dispatch_context_t *next = dispatch_block(ctp);
+        if (next == NULL) {
+            if (shutdown_requested && errno == EINTR) {
+                break;
+            }
+            perror("dispatch_block");
+            exit_status = EXIT_FAILURE;
+            break;
+        }
+        ctp = next;
         if (dispatch_handler(ctp) == -1) {
+            if (shutdown_requested && errno == EINTR) {
+                break;
+            }
             perror("dispatch_handler");
-            dispatch_context_free(ctp);
-            resmgr_detach(dpp, id, _RESMGR_DETACH_ALL);
-            dispatch_destroy(dpp);
-            return EXIT_FAILURE;
+            exit_status = EXIT_FAILURE;
+            break;
         }
     }
     dispatch_context_free(ctp);
-    resmgr_detach(dpp, id, _RESMGR_DETACH_ALL);
+    if (resmgr_detach(dpp, id, _RESMGR_DETACH_ALL) == -1) {
+        perror("resmgr_detach");
+        exit_status = EXIT_FAILURE;
+    }
     dispatch_destroy(dpp);
-    return EXIT_SUCCESS;
+    return exit_status;
 }
