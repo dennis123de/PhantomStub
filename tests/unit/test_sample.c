@@ -639,6 +639,53 @@ static int test_scenario_format(void) {
     return 0;
 }
 
+static int test_determinism(void) {
+    ps_scenario_t scenario;
+    ps_prng_t prng_a;
+    ps_prng_t prng_b;
+    ps_prng_t prng_c;
+    uint64_t first_hash;
+    uint64_t second_hash;
+    size_t first_count;
+
+    ps_trace_reset();
+    PS_ASSERT_EQ_INT(ps_scenario_init(&scenario, 1234U), PS_OK);
+    scenario.device_ref = "specs/imu.json";
+    scenario.duration_ns = 100000000ULL;
+    scenario.step_ns = 10000000ULL;
+    PS_ASSERT_EQ_INT(ps_scenario_run(&scenario), PS_OK);
+    first_count = ps_trace_size();
+    first_hash = ps_trace_hash();
+
+    ps_trace_reset();
+    PS_ASSERT_EQ_INT(ps_scenario_init(&scenario, 1234U), PS_OK);
+    scenario.device_ref = "specs/imu.json";
+    scenario.duration_ns = 100000000ULL;
+    scenario.step_ns = 10000000ULL;
+    PS_ASSERT_EQ_INT(ps_scenario_run(&scenario), PS_OK);
+    second_hash = ps_trace_hash();
+    PS_ASSERT_EQ_INT((int)ps_trace_size(), (int)first_count);
+    PS_ASSERT(first_hash == second_hash);
+    {
+        FILE *golden = fopen("tests/golden/determinism_hash.txt", "r");
+        char line[32];
+        uint64_t expected_hash;
+        PS_ASSERT(golden != NULL);
+        PS_ASSERT(fgets(line, sizeof(line), golden) != NULL);
+        PS_ASSERT(sscanf(line, "%llx", (unsigned long long *)&expected_hash) == 1);
+        fclose(golden);
+        PS_ASSERT(first_hash == expected_hash);
+    }
+
+    ps_prng_seed(&prng_a, 1234U);
+    ps_prng_seed(&prng_b, 1234U);
+    ps_prng_seed(&prng_c, 5678U);
+    PS_ASSERT(ps_prng_next_u32(&prng_a) == ps_prng_next_u32(&prng_b));
+    PS_ASSERT(ps_prng_next_u32(&prng_a) != ps_prng_next_u32(&prng_c));
+    PS_ASSERT(ps_trace_size() > 0U);
+    return 0;
+}
+
 static int test_scenario_runner(void) {
     ps_scenario_t scenario;
     PS_ASSERT_EQ_INT(ps_scenario_init(&scenario, 1234U), PS_OK);
@@ -676,6 +723,7 @@ int main(void) {
     PS_RUN_TEST(test_fault_trigger_engine);
     PS_RUN_TEST(test_scenario_format);
     PS_RUN_TEST(test_scenario_runner);
+    PS_RUN_TEST(test_determinism);
     PS_RUN_TEST(test_timer_mock_clock);
     PS_RUN_TEST(test_timer_cadence_and_errors);
     PS_RUN_TEST(test_fault_model_contract);
