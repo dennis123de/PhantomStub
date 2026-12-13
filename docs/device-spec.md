@@ -12,8 +12,8 @@ A device spec is a JSON file describing a virtual device or service that Phantom
 | `path` | string | Yes | `/dev/*` path for resource-manager devices, service name for IPC services |
 | `kind` | string | No | `"resmgr"` (default) or `"ipc"` — see Device Kinds below |
 | `update_rate_hz` | integer | No | Behavior update rate in Hz. `0` means event-driven (no timer). Default `0` |
-| `behavior` | string | No | Data source type: `constant`, `ramp`, `sine`, or `step` |
-| `behavior_config` | object | No | Optional amplitude, frequency, offset, and period settings |
+| `behavior` | string | No | Data source type: `constant`, `ramp`, `sine`, `step`, or `scripted` |
+| `behavior_config` | object | No | Optional source parameters (amplitude, frequency, offset, period, or scripted values) |
 | `comment` | string | No | Free-form comment, ignored by the parser |
 
 ## Device Kinds
@@ -74,9 +74,24 @@ For time `t` in seconds, the sources produce:
 | `ramp` | `offset + amplitude * (fmod(t, period_sec) / period_sec)` |
 | `sine` | `offset + amplitude * sin(2 * pi * frequency_hz * t)` |
 | `step` | `offset` when `t < period_sec`; otherwise `offset + amplitude` |
+| `scripted` | Indexed value from `values`; optional hold, interpolation, or looping |
 
-`scripted` and `replay` are reserved enum values; the behavior API returns
-`PS_ERR_UNSUPPORTED` for them, and the v1 spec loader rejects them.
+`scripted` accepts these `behavior_config` fields:
+
+- `values` or `samples`: required finite number array, unless `script_file`/`file` is used
+- `step_sec` or `step`: positive sample interval in seconds (default `1.0`)
+- `loop`: boolean; repeat the sequence when it reaches the end (default `false`)
+- `interpolate`: boolean; linearly interpolate between adjacent samples (default `false`)
+- `mode`: shorthand: `hold`, `loop`, `interpolate`, `loop_interpolate`
+- `script_file` or `file`: path to a JSON array or object containing `values`/`samples`
+
+Timestamps before the first sample are clamped to the first sample. In hold mode,
+timestamps at or beyond the end hold the final sample. In loop mode, timestamps
+wrap by the sequence duration. Script arrays and files are validated as finite
+numbers; malformed values return `PS_ERR_SPEC_INVALID_BEHAVIOR` from the spec
+loader or `PS_ERR_PARSE` for a malformed script file.
+
+`replay` is reserved; the behavior API returns `PS_ERR_UNSUPPORTED` for it.
 
 ## Device States
 
@@ -109,7 +124,7 @@ Any other transition returns `PS_ERR_STATE` and is logged.
   "path": "string (required)",
   "kind": "\"resmgr\" | \"ipc\" (optional, default \"resmgr\")",
   "update_rate_hz": "integer >= 0 (optional, default 0)",
-  "behavior": "\"constant\" | \"ramp\" | \"sine\" | \"step\" | null (optional)",
+  "behavior": "\"constant\" | \"ramp\" | \"sine\" | \"step\" | \"scripted\" | null (optional)",
   "behavior_config": {
     "amplitude": "number (optional, default 1.0)",
     "frequency_hz": "number > 0 (optional, default 1.0)",

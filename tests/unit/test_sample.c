@@ -128,7 +128,7 @@ static int test_behavior_sources(void) {
 
     PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior, PS_BEHAVIOR_SCRIPTED,
                                              &config),
-                     PS_ERR_UNSUPPORTED);
+                     PS_ERR_INVALID_ARG);
     PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior,
                                              (ps_behavior_kind_t)99, &config),
                      PS_ERR_INVALID_ARG);
@@ -158,6 +158,48 @@ static int test_behavior_sources(void) {
     PS_ASSERT_EQ_INT(ps_behavior_config_init(NULL), PS_ERR_INVALID_ARG);
     PS_ASSERT_EQ_INT(ps_behavior_init(NULL, PS_BEHAVIOR_CONSTANT),
                      PS_ERR_INVALID_ARG);
+    return 0;
+}
+
+static int test_scripted_behavior(void) {
+    static const double samples[] = {10.0, 20.0, 30.0};
+    ps_behavior_t behavior;
+    double value;
+
+    PS_ASSERT_EQ_INT(ps_behavior_script_init(&behavior, samples, 3, 1.0,
+                                             0, 0),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 0.0, &value), PS_OK);
+    PS_ASSERT(fabs(value - 10.0) < 1e-12);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 2.0, &value), PS_OK);
+    PS_ASSERT(fabs(value - 30.0) < 1e-12);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 99.0, &value), PS_OK);
+    PS_ASSERT(fabs(value - 30.0) < 1e-12);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, -5.0, &value), PS_OK);
+    PS_ASSERT(fabs(value - 10.0) < 1e-12);
+
+    PS_ASSERT_EQ_INT(ps_behavior_script_init(&behavior, samples, 3, 1.0,
+                                             1, 1),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 3.5, &value), PS_OK);
+    PS_ASSERT(fabs(value - 15.0) < 1e-12);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 4.0, &value), PS_OK);
+    PS_ASSERT(fabs(value - 20.0) < 1e-12);
+    ps_behavior_free(&behavior);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 0.0, &value), PS_ERR_STATE);
+
+    PS_ASSERT_EQ_INT(ps_behavior_script_init(&behavior, samples, 3, 0.0,
+                                             0, 0),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_behavior_script_init(&behavior, NULL, 0, 1.0,
+                                             0, 0),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_behavior_script_load(&behavior,
+                                             "specs/malformed_script.json",
+                                             1.0, 0, 0),
+                     PS_ERR_PARSE);
+    ps_behavior_free(&behavior);
+    ps_behavior_free(NULL);
     return 0;
 }
 
@@ -356,6 +398,27 @@ static int test_spec_load_missing_file(void) {
     return 0;
 }
 
+static int test_scripted_spec(void) {
+    ps_device_spec_t spec;
+    ps_behavior_t behavior;
+    double value;
+
+    PS_ASSERT_EQ_INT(ps_spec_load("specs/scripted.json", &spec), PS_OK);
+    PS_ASSERT_EQ_INT(ps_behavior_init_config(&behavior, PS_BEHAVIOR_SCRIPTED,
+                                             &spec.behavior_config),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_behavior_sample(&behavior, 1.5, &value), PS_OK);
+    PS_ASSERT(fabs(value - 25.0) < 1e-12);
+    ps_behavior_free(&behavior);
+    ps_spec_free(&spec);
+
+    PS_ASSERT_EQ_INT(ps_spec_load("specs/invalid_scripted_behavior.json",
+                                  &spec),
+                     PS_ERR_SPEC_INVALID_BEHAVIOR);
+    ps_spec_free(&spec);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -364,6 +427,8 @@ int main(void) {
     PS_RUN_TEST(test_os_mock_clock);
     PS_RUN_TEST(test_os_mock_sleep_advances_time);
     PS_RUN_TEST(test_behavior_sources);
+    PS_RUN_TEST(test_scripted_behavior);
+    PS_RUN_TEST(test_scripted_spec);
     PS_RUN_TEST(test_device_state_machine);
     PS_RUN_TEST(test_spec_load_examples);
     PS_RUN_TEST(test_spec_load_missing_name);
