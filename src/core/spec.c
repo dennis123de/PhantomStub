@@ -26,6 +26,8 @@ void ps_spec_free(ps_device_spec_t *spec) {
     free((void *)spec->path);
     free((void *)spec->name);
     free((void *)spec->behavior);
+    free((void *)spec->behavior_config.script_samples);
+    free((void *)spec->behavior_config.script_file);
     spec->path = NULL;
     spec->name = NULL;
     spec->kind = PS_DEVICE_KIND_RESMGR;
@@ -144,6 +146,121 @@ static ps_err_t parse_optional_behavior_number(cJSON *object, const char *name,
         return PS_ERR_SPEC_INVALID_BEHAVIOR;
     }
     *out_value = value;
+    return PS_OK;
+}
+
+static ps_err_t parse_scripted_config(cJSON *item,
+                                      ps_behavior_config_t *config) {
+    cJSON *values = cJSON_GetObjectItemCaseSensitive(item, "values");
+    cJSON *value_item;
+    double *samples;
+    size_t count;
+    size_t i = 0;
+
+    if (values == NULL) {
+        values = cJSON_GetObjectItemCaseSensitive(item, "samples");
+    }
+    if (values == NULL) {
+        values = cJSON_GetObjectItemCaseSensitive(item, "script");
+    }
+
+    cJSON *file_item = cJSON_GetObjectItemCaseSensitive(item, "script_file");
+    if (file_item == NULL) {
+        file_item = cJSON_GetObjectItemCaseSensitive(item, "file");
+    }
+    if (file_item != NULL) {
+        if (!cJSON_IsString(file_item) ||
+            cJSON_GetStringValue(file_item) == NULL ||
+            cJSON_GetStringValue(file_item)[0] == '\0') {
+            return PS_ERR_SPEC_INVALID_BEHAVIOR;
+        }
+        size_t len = strlen(cJSON_GetStringValue(file_item)) + 1;
+        char *copy = (char *)malloc(len);
+        if (copy == NULL) {
+            return PS_ERR_NOMEM;
+        }
+        memcpy(copy, cJSON_GetStringValue(file_item), len);
+        config->script_file = copy;
+    }
+
+    if (values != NULL) {
+        if (!cJSON_IsArray(values) ||
+            cJSON_GetArraySize(values) == 0) {
+            return PS_ERR_SPEC_INVALID_BEHAVIOR;
+        }
+        count = (size_t)cJSON_GetArraySize(values);
+        samples = (double *)malloc(count * sizeof(*samples));
+        if (samples == NULL) {
+            return PS_ERR_NOMEM;
+        }
+        cJSON_ArrayForEach(value_item, values) {
+            if (!cJSON_IsNumber(value_item) ||
+                !isfinite(cJSON_GetNumberValue(value_item))) {
+                free(samples);
+                return PS_ERR_SPEC_INVALID_BEHAVIOR;
+            }
+            samples[i++] = cJSON_GetNumberValue(value_item);
+        }
+        config->script_samples = samples;
+        config->script_sample_count = count;
+    }
+
+    cJSON *step_item = cJSON_GetObjectItemCaseSensitive(item, "step_sec");
+    if (step_item == NULL) {
+        step_item = cJSON_GetObjectItemCaseSensitive(item, "step");
+    }
+    if (step_item != NULL) {
+        if (!cJSON_IsNumber(step_item) ||
+            !isfinite(cJSON_GetNumberValue(step_item)) ||
+            cJSON_GetNumberValue(step_item) <= 0.0) {
+            return PS_ERR_SPEC_INVALID_BEHAVIOR;
+        }
+        config->script_step_sec = cJSON_GetNumberValue(step_item);
+    }
+
+    cJSON *loop_item = cJSON_GetObjectItemCaseSensitive(item, "loop");
+    if (loop_item != NULL) {
+        if (!cJSON_IsBool(loop_item)) {
+            return PS_ERR_SPEC_INVALID_BEHAVIOR;
+        }
+        config->script_loop = cJSON_IsTrue(loop_item) ? 1 : 0;
+    }
+
+    cJSON *interpolate_item =
+        cJSON_GetObjectItemCaseSensitive(item, "interpolate");
+    if (interpolate_item != NULL) {
+        if (!cJSON_IsBool(interpolate_item)) {
+            return PS_ERR_SPEC_INVALID_BEHAVIOR;
+        }
+        config->script_interpolate = cJSON_IsTrue(interpolate_item) ? 1 : 0;
+    }
+    cJSON *mode_item = cJSON_GetObjectItemCaseSensitive(item, "mode");
+    if (mode_item != NULL) {
+        if (!cJSON_IsString(mode_item)) {
+            return PS_ERR_SPEC_INVALID_BEHAVIOR;
+        }
+        const char *mode = cJSON_GetStringValue(mode_item);
+        if (strcmp(mode, "hold") == 0) {
+            config->script_loop = 0;
+            config->script_interpolate = 0;
+        } else if (strcmp(mode, "loop") == 0) {
+            config->script_loop = 1;
+            config->script_interpolate = 0;
+        } else if (strcmp(mode, "interpolate") == 0) {
+            config->script_loop = 0;
+            config->script_interpolate = 1;
+        } else if (strcmp(mode, "loop_interpolate") == 0 ||
+                   strcmp(mode, "interpolate_loop") == 0) {
+            config->script_loop = 1;
+            config->script_interpolate = 1;
+        } else {
+            return PS_ERR_SPEC_INVALID_BEHAVIOR;
+        }
+    }
+    if (config->script_file == NULL &&
+        config->script_sample_count == 0) {
+        return PS_ERR_SPEC_INVALID_BEHAVIOR;
+    }
     return PS_OK;
 }
 
@@ -310,6 +427,14 @@ ps_err_t ps_spec_load(const char *filename, ps_device_spec_t *spec) {
         if (err != PS_OK) {
             cJSON_Delete(root);
             return err;
+        }
+        if (strcmp(spec->behavior, "scripted") == 0) {
+            err = parse_scripted_config(config_item,
+                                         &spec->behavior_config);
+            if (err != PS_OK) {
+                cJSON_Delete(root);
+                return err;
+            }
         }
     }
 

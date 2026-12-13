@@ -1,0 +1,13 @@
+{
+  "name": "scripted_sensor",
+  "path": "/dev/scripted0",
+  "kind": "resmgr",
+  "update_rate_hz": 10,
+  "behavior": "scripted",
+  "behavior_config": {
+    "values": [10, 20, 30],
+    "step_sec": 1,
+    "loop": true,
+    "interpolate": true
+  }
+}

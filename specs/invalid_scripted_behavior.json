@@ -1,0 +1,9 @@
+{
+  "name": "bad_script",
+  "path": "/dev/bad_script",
+  "behavior": "scripted",
+  "behavior_config": {
+    "values": [1, "two", 3],
+    "step_sec": 1
+  }
+}
