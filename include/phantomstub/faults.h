@@ -69,4 +69,8 @@ ps_err_t ps_fault_trigger_evaluate(ps_fault_trigger_t *trigger,
                                    uint64_t now_ns, ps_prng_t *rng);
 void ps_fault_trigger_reset(ps_fault_trigger_t *trigger);
 
+ps_err_t ps_fault_reply_schedule(const ps_fault_t *fault,
+                                 uint64_t now_ns, uint64_t timeout_ns,
+                                 int *reply, uint64_t *reply_at_ns);
+
 #endif /* PHANTOMSTUB_FAULTS_H */

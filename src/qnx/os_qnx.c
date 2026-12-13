@@ -21,3 +21,13 @@ ps_err_t ps_os_sleep_ms(uint32_t ms) {
     }
     return PS_OK;
 }
+
+ps_err_t ps_os_sleep_ns(uint64_t ns) {
+    struct timespec req;
+    req.tv_sec = (time_t)(ns / 1000000000ULL);
+    req.tv_nsec = (long)(ns % 1000000000ULL);
+    if (nanosleep(&req, NULL) != 0) {
+        return PS_ERR_IO;
+    }
+    return PS_OK;
+}

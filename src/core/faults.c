@@ -208,6 +208,50 @@ ps_err_t ps_fault_apply_value(ps_fault_t *fault, double input,
     return PS_OK;
 }
 
+ps_err_t ps_fault_reply_schedule(const ps_fault_t *fault,
+                                 uint64_t now_ns, uint64_t timeout_ns,
+                                 int *reply, uint64_t *reply_at_ns) {
+    uint64_t ready_ns;
+    if (fault == NULL || reply == NULL || reply_at_ns == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    if (!fault->active) {
+        *reply = 1;
+        *reply_at_ns = now_ns;
+        return PS_OK;
+    }
+    if (fault->kind == PS_FAULT_NEVER_REPLY) {
+        *reply = 0;
+        if (timeout_ns == 0U) {
+            *reply_at_ns = now_ns;
+        } else if (UINT64_MAX - now_ns < timeout_ns) {
+            return PS_ERR_INVALID_ARG;
+        } else {
+            *reply_at_ns = now_ns + timeout_ns;
+        }
+        return PS_OK;
+    }
+    if (fault->kind == PS_FAULT_DELAY) {
+        if (UINT64_MAX - now_ns < fault->delay_ns) {
+            return PS_ERR_INVALID_ARG;
+        }
+        ready_ns = now_ns + fault->delay_ns;
+        if (timeout_ns != 0U &&
+            (UINT64_MAX - now_ns < timeout_ns ||
+             ready_ns > now_ns + timeout_ns)) {
+            *reply = 0;
+            *reply_at_ns = now_ns + timeout_ns;
+            return PS_OK;
+        }
+        *reply = 1;
+        *reply_at_ns = ready_ns;
+        return PS_OK;
+    }
+    *reply = 1;
+    *reply_at_ns = now_ns;
+    return PS_OK;
+}
+
 const char *ps_fault_kind_name(ps_fault_kind_t kind) {
     switch (kind) {
         case PS_FAULT_NONE:          return "none";

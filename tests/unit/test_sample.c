@@ -478,6 +478,54 @@ static int test_scripted_spec(void) {
     return 0;
 }
 
+static int test_delay_never_reply_faults(void) {
+    ps_fault_t fault;
+    int reply;
+    uint64_t reply_at;
+
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, PS_FAULT_DELAY), PS_OK);
+    PS_ASSERT_EQ_INT(ps_fault_reply_schedule(&fault, 100U, 1000U,
+                                             &reply, &reply_at),
+                     PS_OK);
+    PS_ASSERT(reply);
+    PS_ASSERT_EQ_INT((int)reply_at, 100);
+
+    fault.active = 1;
+    fault.delay_ns = 250U;
+    PS_ASSERT_EQ_INT(ps_fault_reply_schedule(&fault, 100U, 1000U,
+                                             &reply, &reply_at),
+                     PS_OK);
+    PS_ASSERT(reply);
+    PS_ASSERT_EQ_INT((int)reply_at, 350);
+
+    fault.delay_ns = 1200U;
+    PS_ASSERT_EQ_INT(ps_fault_reply_schedule(&fault, 100U, 1000U,
+                                             &reply, &reply_at),
+                     PS_OK);
+    PS_ASSERT(!reply);
+    PS_ASSERT_EQ_INT((int)reply_at, 1100);
+
+    PS_ASSERT_EQ_INT(ps_fault_init(&fault, PS_FAULT_NEVER_REPLY), PS_OK);
+    fault.active = 1;
+    PS_ASSERT_EQ_INT(ps_fault_reply_schedule(&fault, 500U, 200U,
+                                             &reply, &reply_at),
+                     PS_OK);
+    PS_ASSERT(!reply);
+    PS_ASSERT_EQ_INT((int)reply_at, 700);
+
+    PS_ASSERT_EQ_INT(ps_fault_reply_schedule(NULL, 0U, 0U,
+                                             &reply, &reply_at),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_fault_reply_schedule(&fault, UINT64_MAX, 1U,
+                                             &reply, &reply_at),
+                     PS_ERR_INVALID_ARG);
+    ps_os_mock_set_now_ns(1000U);
+    PS_ASSERT_EQ_INT(ps_os_sleep_ns(125U), PS_OK);
+    PS_ASSERT(ps_os_now_ns() == 1125U);
+    ps_os_mock_set_now_ns(0U);
+    return 0;
+}
+
 static int test_fault_model_contract(void) {
     ps_fault_t fault;
     ps_scenario_t scenario;
@@ -760,6 +808,7 @@ int main(void) {
     PS_RUN_TEST(test_timer_mock_clock);
     PS_RUN_TEST(test_timer_cadence_and_errors);
     PS_RUN_TEST(test_fault_model_contract);
+    PS_RUN_TEST(test_delay_never_reply_faults);
     PS_RUN_TEST(test_cli_contract);
     PS_TEST_SUMMARY();
 }
