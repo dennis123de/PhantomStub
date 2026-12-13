@@ -93,6 +93,19 @@ loader or `PS_ERR_PARSE` for a malformed script file.
 
 `replay` is reserved; the behavior API returns `PS_ERR_UNSUPPORTED` for it.
 
+## Timer-driven generation
+
+When `update_rate_hz` is greater than zero, applications may schedule a
+`ps_behavior_timer_t` from the behavior API. The timer uses `ps_os_now_ns()`
+and calculates deterministic samples from elapsed simulation time. Updates
+occur no more often than the configured rate. The host implementation uses
+`ps_os_mock_set_now_ns()` and `ps_os_sleep_ms()` so cadence tests are fully
+deterministic.
+
+Timer updates are allowed in `ready` and `degraded` states. `init` and `failed`
+states return `PS_ERR_STATE`. An update before the next interval is successful
+but reports `out_updated == 0`; an interval update reports `out_updated == 1`.
+
 ## Device States
 
 Both device kinds support the following lifecycle states:

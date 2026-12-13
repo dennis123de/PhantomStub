@@ -366,6 +366,90 @@ ps_err_t ps_behavior_sample(const ps_behavior_t *beh, double t_sec,
     return PS_OK;
 }
 
+ps_err_t ps_behavior_timer_init(ps_behavior_timer_t *timer,
+                                const ps_behavior_t *behavior,
+                                const ps_device_state_machine_t *state,
+                                uint32_t update_rate_hz) {
+    if (timer == NULL || behavior == NULL || state == NULL ||
+        !behavior->initialized || update_rate_hz == 0U) {
+        return PS_ERR_INVALID_ARG;
+    }
+
+    timer->behavior = behavior;
+    timer->state = state;
+    timer->update_rate_hz = update_rate_hz;
+    timer->started_ns = ps_os_now_ns();
+    timer->last_update_ns = timer->started_ns;
+    timer->last_value = 0.0;
+    timer->has_update = 0;
+    timer->initialized = 1;
+    return PS_OK;
+}
+
+ps_err_t ps_behavior_timer_update(ps_behavior_timer_t *timer,
+                                  double *out_value, int *out_updated) {
+    ps_device_state_t state;
+    uint64_t now;
+    uint64_t interval_ns;
+    uint64_t elapsed_ns;
+    double t_sec;
+    double value;
+    ps_err_t err;
+
+    if (timer == NULL || out_value == NULL ||
+        out_updated == NULL || !timer->initialized) {
+        return PS_ERR_INVALID_ARG;
+    }
+    *out_updated = 0;
+    err = ps_device_state_get(timer->state, &state);
+    if (err != PS_OK) {
+        return err;
+    }
+    if (state != PS_DEVICE_STATE_READY &&
+        state != PS_DEVICE_STATE_DEGRADED) {
+        return PS_ERR_STATE;
+    }
+
+    now = ps_os_now_ns();
+    if (now < timer->last_update_ns) {
+        return PS_ERR_INVALID_ARG;
+    }
+    interval_ns = 1000000000ULL / (uint64_t)timer->update_rate_hz;
+    if (interval_ns == 0U) {
+        interval_ns = 1U;
+    }
+    if (!timer->has_update ||
+        now - timer->last_update_ns >= interval_ns) {
+        elapsed_ns = now - timer->started_ns;
+        t_sec = (double)elapsed_ns / 1000000000.0;
+        err = ps_behavior_sample(timer->behavior, t_sec, &value);
+        if (err != PS_OK) {
+            return err;
+        }
+        timer->last_update_ns = now;
+        timer->last_value = value;
+        timer->has_update = 1;
+        *out_updated = 1;
+    } else {
+        value = timer->last_value;
+    }
+
+    *out_value = value;
+    return PS_OK;
+}
+
+void ps_behavior_timer_reset(ps_behavior_timer_t *timer) {
+    if (timer == NULL) {
+        return;
+    }
+    if (timer->initialized) {
+        timer->started_ns = ps_os_now_ns();
+        timer->last_update_ns = timer->started_ns;
+        timer->last_value = 0.0;
+        timer->has_update = 0;
+    }
+}
+
 void ps_behavior_free(ps_behavior_t *beh) {
     if (beh == NULL) {
         return;
