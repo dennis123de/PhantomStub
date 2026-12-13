@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <string.h>
+#include <stdlib.h>
 
 ps_err_t ps_resmgr_init(ps_resmgr_t *mgr) {
     if (mgr == NULL) {
@@ -161,4 +162,75 @@ ps_err_t ps_resmgr_write(ps_resmgr_t *mgr,
     }
     *out_written = size;
     return PS_OK;
+}
+
+ps_err_t ps_resmgr_devctl_table_init(ps_resmgr_devctl_table_t *table) {
+    if (table == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    table->entries = NULL;
+    table->entry_count = 0U;
+    table->entry_capacity = 0U;
+    return PS_OK;
+}
+
+void ps_resmgr_devctl_table_free(ps_resmgr_devctl_table_t *table) {
+    if (table == NULL) {
+        return;
+    }
+    free(table->entries);
+    table->entries = NULL;
+    table->entry_count = 0U;
+    table->entry_capacity = 0U;
+}
+
+ps_err_t ps_resmgr_devctl_register(ps_resmgr_devctl_table_t *table,
+                                   uint64_t code, uint64_t payload) {
+    ps_resmgr_devctl_entry_t *entries;
+    size_t capacity;
+    size_t i;
+    if (table == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    for (i = 0U; i < table->entry_count; i++) {
+        if (table->entries[i].code == code) {
+            table->entries[i].payload = payload;
+            return PS_OK;
+        }
+    }
+    if (table->entry_count == table->entry_capacity) {
+        capacity = table->entry_capacity == 0U
+                       ? 4U
+                       : table->entry_capacity * 2U;
+        if (capacity < table->entry_capacity ||
+            capacity > SIZE_MAX / sizeof(*entries)) {
+            return PS_ERR_NOMEM;
+        }
+        entries = (ps_resmgr_devctl_entry_t *)realloc(
+            table->entries, capacity * sizeof(*entries));
+        if (entries == NULL) {
+            return PS_ERR_NOMEM;
+        }
+        table->entries = entries;
+        table->entry_capacity = capacity;
+    }
+    table->entries[table->entry_count].code = code;
+    table->entries[table->entry_count].payload = payload;
+    table->entry_count++;
+    return PS_OK;
+}
+
+ps_err_t ps_resmgr_devctl_dispatch(const ps_resmgr_devctl_table_t *table,
+                                   uint64_t code, uint64_t *out_payload) {
+    size_t i;
+    if (table == NULL || out_payload == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    for (i = 0U; i < table->entry_count; i++) {
+        if (table->entries[i].code == code) {
+            *out_payload = table->entries[i].payload;
+            return PS_OK;
+        }
+    }
+    return PS_ERR_NOT_FOUND;
 }

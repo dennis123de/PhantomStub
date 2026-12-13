@@ -1314,6 +1314,35 @@ static int test_resmgr_read_write(void) {
     return 0;
 }
 
+static int test_resmgr_devctl(void) {
+    ps_resmgr_devctl_table_t table;
+    uint64_t payload;
+
+    PS_ASSERT_EQ_INT(ps_resmgr_devctl_table_init(&table), PS_OK);
+    PS_ASSERT_EQ_INT(table.entry_count, 0);
+    PS_ASSERT_EQ_INT(ps_resmgr_devctl_register(&table, 0x1001U, 42U),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_resmgr_devctl_register(&table, 0x1002U, 99U),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_resmgr_devctl_register(&table, 0x1001U, 43U),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_resmgr_devctl_dispatch(&table, 0x1001U, &payload),
+                     PS_OK);
+    PS_ASSERT_EQ_INT((int)payload, 43);
+    PS_ASSERT_EQ_INT(ps_resmgr_devctl_dispatch(&table, 0xFFFFU, &payload),
+                     PS_ERR_NOT_FOUND);
+    PS_ASSERT_EQ_INT(ps_resmgr_devctl_dispatch(NULL, 0x1001U, &payload),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_resmgr_devctl_register(NULL, 1U, 2U),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_resmgr_devctl_table_init(NULL),
+                     PS_ERR_INVALID_ARG);
+    ps_resmgr_devctl_table_free(&table);
+    PS_ASSERT_EQ_INT(table.entry_count, 0);
+    ps_resmgr_devctl_table_free(NULL);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -1356,5 +1385,6 @@ int main(void) {
     PS_RUN_TEST(test_demo_target);
     PS_RUN_TEST(test_resmgr_skeleton);
     PS_RUN_TEST(test_resmgr_read_write);
+    PS_RUN_TEST(test_resmgr_devctl);
     PS_TEST_SUMMARY();
 }
