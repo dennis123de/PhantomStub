@@ -21,7 +21,7 @@ QNX_LIB_SRCS  := $(CORE_SRCS) $(QNX_SRCS) $(CJSON_SRCS) src/cli/cli.c
 
 TEST_SRCS := $(wildcard tests/unit/*.c)
 
-.PHONY: all host host-test qnx-aarch64le qnx-x86_64 clean help
+.PHONY: all host host-test qnx-aarch64le qnx-x86_64 qnx-hello-aarch64le qnx-hello-x86_64 clean help
 
 all: host
 
@@ -31,6 +31,8 @@ help:
 	@echo "  host-test       Build and run unit tests on Linux host"
 	@echo "  qnx-aarch64le   Cross-compile for QNX SDP 8.0 aarch64le (qcc)"
 	@echo "  qnx-x86_64      Cross-compile for QNX SDP 8.0 x86_64 (qcc)"
+	@echo "  qnx-hello-aarch64le  Build the /dev/phantom_hello smoke test for aarch64le"
+	@echo "  qnx-hello-x86_64     Build the /dev/phantom_hello smoke test for x86_64"
 	@echo "  clean           Remove build directory"
 
 $(BUILD_DIR):
@@ -49,6 +51,12 @@ qnx-aarch64le: $(BUILD_DIR)
 
 qnx-x86_64: $(BUILD_DIR)
 	$(QCC) -Vgcc_ntox86_64 $(CFLAGS_QNX) $(QNX_LIB_SRCS) $(CLI_SRCS) -o $(BUILD_DIR)/phantomstub_x86_64 -lm
+
+qnx-hello-aarch64le: $(BUILD_DIR)
+	$(QCC) -Vgcc_ntoaarch64le $(CFLAGS_QNX) src/qnx/hello_resmgr.c -o $(BUILD_DIR)/phantom_hello_aarch64le
+
+qnx-hello-x86_64: $(BUILD_DIR)
+	$(QCC) -Vgcc_ntox86_64 $(CFLAGS_QNX) src/qnx/hello_resmgr.c -o $(BUILD_DIR)/phantom_hello_x86_64
 
 clean:
 	rm -rf $(BUILD_DIR)
