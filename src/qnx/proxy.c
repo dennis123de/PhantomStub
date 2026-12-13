@@ -10,7 +10,8 @@ ps_err_t ps_proxy_start(ps_proxy_t *proxy, const char *service_name) {
     }
     proxy->service_name = service_name;
     proxy->active = 0;
-    return PS_ERR_UNSUPPORTED;
+    proxy->active = 1;
+    return PS_OK;
 }
 
 ps_err_t ps_proxy_stop(ps_proxy_t *proxy) {
