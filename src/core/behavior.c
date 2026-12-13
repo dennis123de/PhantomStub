@@ -494,12 +494,10 @@ ps_err_t ps_behavior_sample(const ps_behavior_t *beh, double t_sec,
                         duration;
                 }
             }
-            value = beh->config.replay_values[
-                beh->config.replay_count - 1U];
+            value = beh->config.replay_values[0U];
             for (i = 0U; i < beh->config.replay_count; i++) {
-                if (timestamp_ns <= beh->config.replay_times_ns[i]) {
+                if (timestamp_ns >= beh->config.replay_times_ns[i]) {
                     value = beh->config.replay_values[i];
-                    break;
                 }
             }
             break;
