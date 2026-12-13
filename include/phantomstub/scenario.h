@@ -20,5 +20,8 @@ ps_err_t ps_scenario_init(ps_scenario_t *sc, uint64_t seed);
 ps_err_t ps_scenario_run(ps_scenario_t *sc);
 ps_err_t ps_scenario_load(const char *filename, ps_scenario_t *sc);
 void ps_scenario_free(ps_scenario_t *sc);
+ps_err_t ps_scenario_suite_run(const char **paths, size_t count,
+                               const char *summary_path,
+                               size_t *out_passed, size_t *out_failed);
 
 #endif /* PHANTOMSTUB_SCENARIO_H */

@@ -141,6 +141,23 @@ int ps_cli_run(const ps_cli_options_t *options) {
                 scenario.seed = options->seed;
             }
             ps_trace_reset();
+            if (options->ci) {
+                ps_scenario_free(&scenario);
+                {
+                    const char *paths[1];
+                    size_t passed = 0U;
+                    size_t failed = 0U;
+                    ps_err_t suite_err;
+                    paths[0] = options->path;
+                    suite_err = ps_scenario_suite_run(
+                        paths, 1U, options->output, &passed, &failed);
+                    printf("Scenario suite: passed=%llu failed=%llu status=%s\n",
+                           (unsigned long long)passed,
+                           (unsigned long long)failed,
+                           suite_err == PS_OK ? "pass" : "fail");
+                    return suite_err == PS_OK ? 0 : 1;
+                }
+            }
             err = ps_scenario_run(&scenario);
             ps_scenario_free(&scenario);
             if (err != PS_OK) {

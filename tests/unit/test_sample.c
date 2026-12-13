@@ -890,6 +890,30 @@ static int test_failure_coverage_report(void) {
     return 0;
 }
 
+static int test_ci_scenario_suite(void) {
+    const char *paths[] = {
+        "scenarios/example_scenario.json",
+        "scenarios/invalid_scenario.json"
+    };
+    size_t passed;
+    size_t failed;
+    PS_ASSERT_EQ_INT(ps_scenario_suite_run(paths, 2U,
+                                           "build/ci_suite_summary.json",
+                                           &passed, &failed),
+                     PS_ERR_PARSE);
+    PS_ASSERT_EQ_INT((int)passed, 1);
+    PS_ASSERT_EQ_INT((int)failed, 1);
+    PS_ASSERT_EQ_INT(ps_scenario_suite_run(paths, 1U, NULL,
+                                           &passed, &failed),
+                     PS_OK);
+    PS_ASSERT_EQ_INT((int)passed, 1);
+    PS_ASSERT_EQ_INT((int)failed, 0);
+    PS_ASSERT_EQ_INT(ps_scenario_suite_run(NULL, 0U, NULL,
+                                           &passed, &failed),
+                     PS_ERR_INVALID_ARG);
+    return 0;
+}
+
 static int test_cli_contract(void) {
     ps_cli_options_t options;
     char *validate_argv[] = {
@@ -956,5 +980,6 @@ int main(void) {
     PS_RUN_TEST(test_error_partial_read_faults);
     PS_RUN_TEST(test_cli_contract);
     PS_RUN_TEST(test_failure_coverage_report);
+    PS_RUN_TEST(test_ci_scenario_suite);
     PS_TEST_SUMMARY();
 }
