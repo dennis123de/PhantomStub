@@ -958,6 +958,73 @@ static ps_err_t echo_upstream(const void *request, size_t request_size,
     return PS_OK;
 }
 
+static int test_proxy_fault_traffic(void) {
+    ps_proxy_t proxy;
+    ps_proxy_faults_t faults;
+    ps_prng_t rng;
+    unsigned char request[] = {9U, 8U, 7U};
+    unsigned char reply[16];
+    size_t reply_size;
+
+    PS_ASSERT_EQ_INT(ps_proxy_start(&proxy, "mock"), PS_OK);
+    PS_ASSERT_EQ_INT(ps_proxy_faults_init(&faults), PS_OK);
+    ps_trace_reset();
+    ps_os_mock_set_now_ns(0U);
+    ps_prng_seed(&rng, 42U);
+
+    faults.delay.active = 1;
+    faults.delay.delay_ns = 1000000U;
+    PS_ASSERT_EQ_INT(ps_proxy_forward_faulted(&proxy, request,
+                                              sizeof(request), reply,
+                                              sizeof(reply), &reply_size,
+                                              &faults, &rng, echo_upstream),
+                     PS_OK);
+    PS_ASSERT(ps_os_now_ns() >= 1000000U);
+    PS_ASSERT(ps_trace_size() >= 3U);
+
+    faults.delay.active = 0;
+    faults.never_reply.active = 1;
+    PS_ASSERT_EQ_INT(ps_proxy_forward_faulted(&proxy, request,
+                                              sizeof(request), reply,
+                                              sizeof(reply), &reply_size,
+                                              &faults, &rng, echo_upstream),
+                     PS_ERR_TIMEOUT);
+
+    faults.never_reply.active = 0;
+    faults.error_code.active = 1;
+    faults.error_code.error_code = PS_FAULT_EIO;
+    PS_ASSERT_EQ_INT(ps_proxy_forward_faulted(&proxy, request,
+                                              sizeof(request), reply,
+                                              sizeof(reply), &reply_size,
+                                              &faults, &rng, echo_upstream),
+                     PS_ERR_IO);
+
+    faults.error_code.active = 0;
+    faults.partial_read.active = 1;
+    faults.partial_read.read_bytes = 1U;
+    PS_ASSERT_EQ_INT(ps_proxy_forward_faulted(&proxy, request,
+                                              sizeof(request), reply,
+                                              sizeof(reply), &reply_size,
+                                              &faults, &rng, echo_upstream),
+                     PS_OK);
+    PS_ASSERT_EQ_INT((int)reply_size, 1);
+
+    faults.partial_read.active = 0;
+    faults.corrupt_reply.active = 1;
+    faults.corrupt_reply.corruption_probability = 1.0;
+    PS_ASSERT_EQ_INT(ps_proxy_forward_faulted(&proxy, request,
+                                              sizeof(request), reply,
+                                              sizeof(reply), &reply_size,
+                                              &faults, &rng, echo_upstream),
+                     PS_OK);
+
+    PS_ASSERT_EQ_INT(ps_proxy_faults_init(NULL), PS_ERR_INVALID_ARG);
+    ps_proxy_stop(&proxy);
+    ps_trace_reset();
+    ps_os_mock_set_now_ns(0U);
+    return 0;
+}
+
 static int test_proxy_forwarding(void) {
     ps_proxy_t proxy;
     unsigned char request[] = {1U, 2U, 3U, 4U};
@@ -1023,5 +1090,6 @@ int main(void) {
     PS_RUN_TEST(test_failure_coverage_report);
     PS_RUN_TEST(test_ci_scenario_suite);
     PS_RUN_TEST(test_proxy_forwarding);
+    PS_RUN_TEST(test_proxy_fault_traffic);
     PS_TEST_SUMMARY();
 }
