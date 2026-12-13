@@ -330,7 +330,7 @@ ps_err_t ps_behavior_replay_init(ps_behavior_t *beh, const char *filename,
         config.replay_times_ns = times;
         config.replay_values = values;
         config.replay_count = count;
-        config.replay_file = filename;
+        config.replay_file = NULL;
         config.replay_loop = loop;
         err = ps_behavior_init_config(beh, PS_BEHAVIOR_REPLAY, &config);
     }
