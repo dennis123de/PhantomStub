@@ -114,3 +114,71 @@ ps_err_t ps_device_state_get(const ps_device_state_machine_t *machine,
     *out_state = machine->state;
     return PS_OK;
 }
+
+ps_err_t ps_device_presence_init(ps_device_presence_t *presence) {
+    if (presence == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    presence->visible = 1;
+    return PS_OK;
+}
+
+ps_err_t ps_device_presence_disappear(ps_device_presence_t *presence,
+                                      ps_device_state_machine_t *machine) {
+    ps_device_state_t state;
+    ps_err_t err;
+    if (presence == NULL || machine == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    err = ps_device_state_get(machine, &state);
+    if (err != PS_OK) {
+        return err;
+    }
+    presence->visible = 0;
+    if (state == PS_DEVICE_STATE_FAILED) {
+        return PS_OK;
+    }
+    if (state == PS_DEVICE_STATE_INIT) {
+        return ps_device_state_transition(machine, PS_DEVICE_STATE_FAILED);
+    }
+    if (state == PS_DEVICE_STATE_READY ||
+        state == PS_DEVICE_STATE_DEGRADED) {
+        return ps_device_state_transition(machine, PS_DEVICE_STATE_FAILED);
+    }
+    return PS_ERR_STATE;
+}
+
+ps_err_t ps_device_presence_reappear(ps_device_presence_t *presence,
+                                     ps_device_state_machine_t *machine) {
+    ps_device_state_t state;
+    ps_err_t err;
+    if (presence == NULL || machine == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    err = ps_device_state_get(machine, &state);
+    if (err != PS_OK) {
+        return err;
+    }
+    presence->visible = 1;
+    if (state == PS_DEVICE_STATE_FAILED) {
+        err = ps_device_state_transition(machine, PS_DEVICE_STATE_INIT);
+        if (err != PS_OK) {
+            return err;
+        }
+        state = PS_DEVICE_STATE_INIT;
+    }
+    if (state == PS_DEVICE_STATE_INIT) {
+        err = ps_device_state_transition(machine, PS_DEVICE_STATE_READY);
+        if (err != PS_OK) {
+            return err;
+        }
+    }
+    return PS_OK;
+}
+
+ps_err_t ps_device_presence_check(const ps_device_presence_t *presence) {
+    if (presence == NULL) {
+        return PS_ERR_INVALID_ARG;
+    }
+    return presence->visible ? PS_OK : PS_ERR_NOT_FOUND;
+}

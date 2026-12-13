@@ -278,6 +278,42 @@ static ps_err_t set_device_state_for_test(ps_device_state_machine_t *machine,
     return ps_device_state_transition(machine, PS_DEVICE_STATE_DEGRADED);
 }
 
+static int test_device_disappear_reappear(void) {
+    ps_device_presence_t presence;
+    ps_device_state_machine_t machine;
+    ps_device_state_t state;
+
+    PS_ASSERT_EQ_INT(ps_device_presence_init(&presence), PS_OK);
+    PS_ASSERT(presence.visible);
+    PS_ASSERT_EQ_INT(ps_device_presence_check(&presence), PS_OK);
+    PS_ASSERT_EQ_INT(ps_device_state_init(&machine), PS_OK);
+    PS_ASSERT_EQ_INT(ps_device_state_transition(&machine,
+                                                PS_DEVICE_STATE_READY),
+                     PS_OK);
+    PS_ASSERT_EQ_INT(ps_device_presence_disappear(&presence, &machine),
+                     PS_OK);
+    PS_ASSERT(!presence.visible);
+    PS_ASSERT_EQ_INT(ps_device_presence_check(&presence),
+                     PS_ERR_NOT_FOUND);
+    PS_ASSERT_EQ_INT(ps_device_state_get(&machine, &state), PS_OK);
+    PS_ASSERT_EQ_INT(state, PS_DEVICE_STATE_FAILED);
+    PS_ASSERT_EQ_INT(ps_device_presence_reappear(&presence, &machine),
+                     PS_OK);
+    PS_ASSERT(presence.visible);
+    PS_ASSERT_EQ_INT(ps_device_presence_check(&presence), PS_OK);
+    PS_ASSERT_EQ_INT(ps_device_state_get(&machine, &state), PS_OK);
+    PS_ASSERT_EQ_INT(state, PS_DEVICE_STATE_READY);
+
+    PS_ASSERT_EQ_INT(ps_device_presence_init(NULL), PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_device_presence_disappear(NULL, &machine),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_device_presence_reappear(&presence, NULL),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_device_presence_check(NULL),
+                     PS_ERR_INVALID_ARG);
+    return 0;
+}
+
 static int test_device_state_machine(void) {
     static const ps_device_state_t states[] = {
         PS_DEVICE_STATE_INIT,
@@ -1091,6 +1127,7 @@ int main(void) {
     PS_RUN_TEST(test_scripted_spec);
     PS_RUN_TEST(test_value_faults);
     PS_RUN_TEST(test_device_state_machine);
+    PS_RUN_TEST(test_device_disappear_reappear);
     PS_RUN_TEST(test_spec_load_examples);
     PS_RUN_TEST(test_spec_load_missing_name);
     PS_RUN_TEST(test_spec_load_missing_path);
