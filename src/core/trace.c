@@ -45,10 +45,13 @@ uint64_t ps_trace_hash(void) {
     uint64_t hash = 1469598103934665603ULL;
     size_t i;
     for (i = 0U; i < g_trace_count; i++) {
-        const unsigned char *bytes =
-            (const unsigned char *)&g_trace_events[i];
+        unsigned char bytes[12];
         size_t byte;
-        for (byte = 0U; byte < sizeof(g_trace_events[i]); byte++) {
+        memcpy(bytes, &g_trace_events[i].timestamp_ns,
+               sizeof(g_trace_events[i].timestamp_ns));
+        memcpy(bytes + 8, &g_trace_events[i].event_type,
+               sizeof(g_trace_events[i].event_type));
+        for (byte = 0U; byte < sizeof(bytes); byte++) {
             hash ^= bytes[byte];
             hash *= 1099511628211ULL;
         }
