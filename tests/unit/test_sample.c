@@ -615,6 +615,30 @@ static int test_fault_trigger_engine(void) {
     return 0;
 }
 
+static int test_scenario_format(void) {
+    ps_scenario_t scenario;
+    PS_ASSERT_EQ_INT(ps_scenario_load("scenarios/example_scenario.json",
+                                      &scenario),
+                     PS_OK);
+    PS_ASSERT(scenario.seed == 1234U);
+    PS_ASSERT(strcmp(scenario.name, "scripted_hold_check") == 0);
+    PS_ASSERT(strcmp(scenario.device_ref, "specs/scripted.json") == 0);
+    PS_ASSERT(scenario.duration_ns == 3000000000ULL);
+    PS_ASSERT(scenario.step_ns == 10000000ULL);
+    ps_scenario_free(&scenario);
+
+    PS_ASSERT_EQ_INT(ps_scenario_load("scenarios/invalid_scenario.json",
+                                      &scenario),
+                     PS_ERR_PARSE);
+    ps_scenario_free(&scenario);
+    PS_ASSERT_EQ_INT(ps_scenario_load(NULL, &scenario),
+                     PS_ERR_INVALID_ARG);
+    PS_ASSERT_EQ_INT(ps_scenario_load("specs/does_not_exist.json", &scenario),
+                     PS_ERR_IO);
+    ps_scenario_free(NULL);
+    return 0;
+}
+
 int main(void) {
     PS_RUN_TEST(test_prng_deterministic_stub);
     PS_RUN_TEST(test_mock_os_sleep);
@@ -636,6 +660,7 @@ int main(void) {
     PS_RUN_TEST(test_spec_load_invalid_behavior_configs);
     PS_RUN_TEST(test_spec_load_missing_file);
     PS_RUN_TEST(test_fault_trigger_engine);
+    PS_RUN_TEST(test_scenario_format);
     PS_RUN_TEST(test_timer_mock_clock);
     PS_RUN_TEST(test_timer_cadence_and_errors);
     PS_RUN_TEST(test_fault_model_contract);
