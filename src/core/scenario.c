@@ -72,6 +72,9 @@ ps_err_t ps_scenario_run(ps_scenario_t *sc) {
         ps_spec_free(&spec);
         return err;
     }
+#ifdef PHANTOMSTUB_HOST
+    ps_os_mock_set_now_ns(0U);
+#endif
     err = ps_behavior_timer_init(&timer, &behavior, &state,
                                  spec.update_rate_hz == 0
                                      ? 1U
@@ -82,9 +85,6 @@ ps_err_t ps_scenario_run(ps_scenario_t *sc) {
         return err;
     }
 
-#ifdef PHANTOMSTUB_HOST
-    ps_os_mock_set_now_ns(0U);
-#endif
     now = 0U;
     while (now <= sc->duration_ns) {
         err = ps_behavior_timer_update(&timer, &value, &updated);
