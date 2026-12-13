@@ -16,5 +16,6 @@
 #include "phantomstub/report.h"
 #include "phantomstub/resmgr.h"
 #include "phantomstub/proxy.h"
+#include "phantomstub/cli.h"
 
 #endif /* PHANTOMSTUB_H */
