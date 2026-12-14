@@ -1,0 +1,15 @@
+{
+  "name": "sensor_stuck_value",
+  "seed": 4242,
+  "device": "demo/demo_scenarios/sensor_fixed_spec.json",
+  "duration_ns": 1000000000,
+  "step_ns": 100000000,
+  "timeline": [
+    {
+      "at_ns": 0,
+      "kind": "fault",
+      "action": "stuck_value",
+      "stuck_value": 75.0
+    }
+  ]
+}

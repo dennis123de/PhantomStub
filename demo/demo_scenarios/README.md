@@ -1,6 +1,6 @@
 # Demo scenarios
 
-No end-to-end sensor fault scenarios are implemented here yet. The existing `demo_target` is a standalone host program and does not consume PhantomStub traces or scenario outputs. Do not present its output as a PhantomStub before/after result.
+These scenarios drive the demo target with samples emitted by PhantomStub's scenario engine. `sensor_faulty.json` schedules an `out_of_range` fault over a nominal in-range sensor value; `sensor_fixed.json` uses the same seed and nominal value without the fault. The demo report records the fault event and target's range observations. It covers this fault type only; it does not claim that a QNX device or every catalogued fault type was exercised.
 
 ## Current host walkthrough
 
@@ -13,19 +13,16 @@ make host-test
 ./build/phantomstub validate scenarios/example_scenario.json
 ./build/phantomstub list-faults
 ./build/demo_target 120
+./tools/run_demo_evidence.sh
 ```
 
-This walkthrough demonstrates that the host build and tests run, that example inputs pass validation, that the CLI lists its fault kinds, and that the standalone demo target handles an in-range sample. It does not demonstrate QNX behavior, an injected fault reaching the target, or a failing-then-fixed application.
+The demo runner accepts `<scenario> <trace.jsonl> <report.json>`. Its report lists all 11 catalogued fault kinds and trigger counts. The evidence script runs `out_of_range`, `stuck_value`, and `corrupt_value`, captures the failing and passing cases, then compares two same-seed passing traces and reports byte-for-byte. The same script can be used with a QNX-built executable by setting `DEMO_BIN` to its path. Host execution does not demonstrate QNX behavior.
 
 ## One-minute presentation script
 
-1. **Set expectations:** “PhantomStub is a prototype for repeatable fault modeling at selected resource-manager and message-passing boundaries. This walkthrough is host-only; QNX Runner verification is pending.”
+1. **Set expectations:** “This demo feeds deterministic scenario samples into a sensor-consumer target. QNX SDP verification is pending.”
 2. **Build:** Run `make host` and `make host-test`.
-3. **Inspect an input:** Run `./build/phantomstub validate specs/example_imu.json` and `./build/phantomstub validate scenarios/example_scenario.json`.
-4. **Show modeled fault vocabulary:** Run `./build/phantomstub list-faults` and point to `docs/fault-catalogue.md`.
-5. **Show the separate target example:** Run `./build/demo_target 120`. Explain that it is not wired to the scenario runner, so this is not evidence of fault injection or recovery.
-6. **Close with limits:** Mention that MMIO, interrupts, and true hardware timing are outside scope, and QNX results require Runner evidence.
-
-## Intended end-to-end demo (not yet available)
-
-A future integrated demo should capture a reproducible failing run, apply a target-side fix, rerun with the identical seed, and include the report and determinism evidence. Until the target consumes the modeled scenario and those results are verified, do not claim this sequence has been demonstrated.
+3. **Show the modeled failure:** Run `./build/demo_scenario demo/demo_scenarios/sensor_faulty.json build/failing_trace.jsonl build/failing_report.json`. The process exits 1 after reporting degraded state for out-of-range samples.
+4. **Show the fix:** Run `./build/demo_scenario demo/demo_scenarios/sensor_fixed.json build/fixed_trace.jsonl build/fixed_report.json`. The target remains normal.
+5. **Show repeatability:** Run `./tools/run_demo_evidence.sh`; it repeats the fixed scenario with the same seed and compares traces byte-for-byte.
+6. **Close with limits:** State that this demo covers three modeled value faults. Transport, device availability, pulse, and event faults require separate scenario and integration verification.

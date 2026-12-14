@@ -9,7 +9,98 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
+
+static int json_number_u64(const cJSON *item, uint64_t *out) {
+    double value;
+    if (item == NULL || out == NULL || !cJSON_IsNumber(item)) {
+        return 0;
+    }
+    value = cJSON_GetNumberValue(item);
+    if (!isfinite(value) || value < 0.0 ||
+        value > 18446744073709551615.0) {
+        return 0;
+    }
+    *out = (uint64_t)value;
+    return 1;
+}
+
+static int json_number_double(const cJSON *item, double *out) {
+    double value;
+    if (item == NULL || out == NULL || !cJSON_IsNumber(item)) {
+        return 0;
+    }
+    value = cJSON_GetNumberValue(item);
+    if (!isfinite(value)) {
+        return 0;
+    }
+    *out = value;
+    return 1;
+}
+
+static ps_err_t parse_fault_event(const cJSON *event,
+                                 ps_fault_t *fault) {
+    const cJSON *action;
+    const cJSON *item;
+    const char *name;
+    ps_fault_kind_t kind;
+    uint64_t start_ns;
+    size_t i;
+
+    action = cJSON_GetObjectItemCaseSensitive(event, "action");
+    if (!cJSON_IsString(action) || cJSON_GetStringValue(action) == NULL) {
+        return PS_ERR_PARSE;
+    }
+    name = cJSON_GetStringValue(action);
+    for (i = 1U; i <= (size_t)PS_FAULT_EVENT_DROP; i++) {
+        if (strcmp(name, ps_fault_kind_name((ps_fault_kind_t)i)) == 0) {
+            break;
+        }
+    }
+    if (i > (size_t)PS_FAULT_EVENT_DROP) {
+        return PS_ERR_PARSE;
+    }
+    kind = (ps_fault_kind_t)i;
+    if (kind != PS_FAULT_STUCK_VALUE &&
+        kind != PS_FAULT_OUT_OF_RANGE &&
+        kind != PS_FAULT_CORRUPT_VALUE) {
+        return PS_ERR_UNSUPPORTED;
+    }
+    if (ps_fault_init(fault, kind) != PS_OK) {
+        return PS_ERR_PARSE;
+    }
+    item = cJSON_GetObjectItemCaseSensitive(event, "at_ns");
+    if (item == NULL) {
+        item = cJSON_GetObjectItemCaseSensitive(event, "time_ns");
+    }
+    if (!json_number_u64(item, &start_ns)) {
+        return PS_ERR_PARSE;
+    }
+    fault->start_ns = start_ns;
+    item = cJSON_GetObjectItemCaseSensitive(event, "duration_ns");
+    if (item != NULL && !json_number_u64(item, &fault->duration_ns)) {
+        return PS_ERR_PARSE;
+    }
+    item = cJSON_GetObjectItemCaseSensitive(event, "stuck_value");
+    if (item != NULL && !json_number_double(item, &fault->stuck_value)) {
+        return PS_ERR_PARSE;
+    }
+    item = cJSON_GetObjectItemCaseSensitive(event, "minimum_value");
+    if (item != NULL && !json_number_double(item, &fault->minimum_value)) {
+        return PS_ERR_PARSE;
+    }
+    item = cJSON_GetObjectItemCaseSensitive(event, "maximum_value");
+    if (item != NULL && !json_number_double(item, &fault->maximum_value)) {
+        return PS_ERR_PARSE;
+    }
+    item = cJSON_GetObjectItemCaseSensitive(event, "corruption_probability");
+    if (item != NULL &&
+        !json_number_double(item, &fault->corruption_probability)) {
+        return PS_ERR_PARSE;
+    }
+    return PS_OK;
+}
 
 ps_err_t ps_scenario_init(ps_scenario_t *sc, uint64_t seed) {
     if (sc == NULL) {
@@ -31,6 +122,7 @@ ps_err_t ps_scenario_run(ps_scenario_t *sc) {
     ps_device_state_machine_t state;
     ps_behavior_timer_t timer;
     ps_behavior_kind_t kind;
+    ps_prng_t rng;
     ps_trace_event_t trace;
     uint64_t now;
     double value;
@@ -47,6 +139,14 @@ ps_err_t ps_scenario_run(ps_scenario_t *sc) {
     err = ps_spec_load(sc->device_ref, &spec);
     if (err != PS_OK) {
         return err;
+    }
+    ps_prng_seed(&rng, sc->seed);
+    {
+        size_t fault_index;
+        for (fault_index = 0U; fault_index < sc->fault_count; fault_index++) {
+            sc->faults[fault_index].active = 0;
+            sc->faults[fault_index].has_last_value = 0;
+        }
     }
     if (spec.behavior == NULL) {
         kind = PS_BEHAVIOR_CONSTANT;
@@ -92,8 +192,45 @@ ps_err_t ps_scenario_run(ps_scenario_t *sc) {
             break;
         }
         if (updated) {
+            size_t fault_index;
+            for (fault_index = 0U; fault_index < sc->fault_count;
+                 fault_index++) {
+                ps_fault_t *fault = &sc->faults[fault_index];
+                int active = now >= fault->start_ns &&
+                             (fault->duration_ns == 0U ||
+                              now - fault->start_ns < fault->duration_ns);
+                if (active && !fault->active) {
+                    ps_trace_event_t fault_event;
+                    fault_event.timestamp_ns = now;
+                    fault_event.event_type = PS_TRACE_EVENT_FAULT;
+                    fault_event.kind = ps_fault_kind_name(fault->kind);
+                    fault_event.value = (uint64_t)fault->kind;
+                    err = ps_trace_record(&fault_event);
+                    if (err != PS_OK) {
+                        break;
+                    }
+                }
+                fault->active = active;
+                if (active) {
+                    double faulted_value;
+                    err = ps_fault_apply_value(fault, value, &rng,
+                                               &faulted_value);
+                    if (err != PS_OK) {
+                        break;
+                    }
+                    value = faulted_value;
+                }
+            }
+            if (err != PS_OK) {
+                break;
+            }
             trace.timestamp_ns = now;
             trace.event_type = 1;
+            trace.kind = "sample";
+            trace.value = 0U;
+            if (sizeof(value) == sizeof(trace.value)) {
+                memcpy(&trace.value, &value, sizeof(trace.value));
+            }
             err = ps_trace_record(&trace);
             if (err != PS_OK) {
                 break;
@@ -261,6 +398,7 @@ ps_err_t ps_scenario_load(const char *filename, ps_scenario_t *sc) {
     }
     if (item != NULL) {
         cJSON *event;
+        size_t fault_count = 0U;
         cJSON_ArrayForEach(event, item) {
             cJSON *time_item;
             cJSON *kind_item;
@@ -290,6 +428,33 @@ ps_err_t ps_scenario_load(const char *filename, ps_scenario_t *sc) {
                 cJSON_GetStringValue(kind_item)[0] == '\0') {
                 cJSON_Delete(root);
                 return PS_ERR_PARSE;
+            }
+            if (strcmp(cJSON_GetStringValue(kind_item), "fault") == 0) {
+                fault_count++;
+            }
+        }
+        if (fault_count != 0U) {
+            size_t index = 0U;
+            sc->faults = (ps_fault_t *)calloc(fault_count,
+                                               sizeof(*sc->faults));
+            if (sc->faults == NULL) {
+                cJSON_Delete(root);
+                return PS_ERR_NOMEM;
+            }
+            cJSON_ArrayForEach(event, item) {
+                cJSON *kind_item = cJSON_GetObjectItemCaseSensitive(
+                    event, "kind");
+                if (kind_item != NULL && cJSON_IsString(kind_item) &&
+                    strcmp(cJSON_GetStringValue(kind_item), "fault") == 0) {
+                    err = parse_fault_event(event, &sc->faults[index]);
+                    if (err != PS_OK) {
+                        sc->fault_count = index;
+                        cJSON_Delete(root);
+                        return err;
+                    }
+                    index++;
+                    sc->fault_count = index;
+                }
             }
         }
     }

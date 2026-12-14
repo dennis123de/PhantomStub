@@ -1,6 +1,6 @@
 #!/bin/sh
 # Collects QNX Runner verification evidence and packages it for GitHub issue attachment.
-# Usage: ./tools/collect_evidence.sh <issue_number> [scenario_output_file] [report_json_file]
+# Usage: ./tools/collect_evidence.sh <issue_number> [run_output] [report_json] [extra_artifact ...]
 set -eu
 
 ISSUE_NUM="${1:-unknown}"
@@ -43,6 +43,15 @@ fi
 if [ -n "$REPORT_JSON" ] && [ -f "$REPORT_JSON" ]; then
     cp "$REPORT_JSON" "$STAGE_DIR/report.json"
 fi
+
+shift
+[ "$#" -eq 0 ] || shift
+[ "$#" -eq 0 ] || shift
+for artifact in "$@"; do
+    if [ -f "$artifact" ]; then
+        cp "$artifact" "$STAGE_DIR/$(basename "$artifact")"
+    fi
+done
 
 OUT_ZIP="${STAGE_DIR}.zip"
 if command -v zip >/dev/null 2>&1; then

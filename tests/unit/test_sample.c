@@ -802,6 +802,10 @@ static int test_scenario_format(void) {
     PS_ASSERT(strcmp(scenario.device_ref, "specs/scripted.json") == 0);
     PS_ASSERT(scenario.duration_ns == 3000000000ULL);
     PS_ASSERT(scenario.step_ns == 10000000ULL);
+    PS_ASSERT(scenario.fault_count == 1U);
+    PS_ASSERT(scenario.faults[0].kind == PS_FAULT_STUCK_VALUE);
+    PS_ASSERT(scenario.faults[0].start_ns == 500000000ULL);
+    PS_ASSERT(scenario.faults[0].stuck_value == 42.0);
     ps_scenario_free(&scenario);
 
     PS_ASSERT_EQ_INT(ps_scenario_load("scenarios/invalid_scenario.json",

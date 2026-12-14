@@ -1,0 +1,7 @@
+{
+  "name": "sensor_in_range_after_fix",
+  "seed": 4242,
+  "device": "demo/demo_scenarios/sensor_fixed_spec.json",
+  "duration_ns": 1000000000,
+  "step_ns": 100000000
+}
