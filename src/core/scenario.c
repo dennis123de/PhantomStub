@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 
 ps_err_t ps_scenario_init(ps_scenario_t *sc, uint64_t seed) {
@@ -94,6 +95,11 @@ ps_err_t ps_scenario_run(ps_scenario_t *sc) {
         if (updated) {
             trace.timestamp_ns = now;
             trace.event_type = 1;
+            trace.kind = "sample";
+            trace.value = 0U;
+            if (sizeof(value) == sizeof(trace.value)) {
+                memcpy(&trace.value, &value, sizeof(trace.value));
+            }
             err = ps_trace_record(&trace);
             if (err != PS_OK) {
                 break;

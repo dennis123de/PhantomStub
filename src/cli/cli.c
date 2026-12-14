@@ -164,18 +164,10 @@ int ps_cli_run(const ps_cli_options_t *options) {
                 return 1;
             }
             if (options->output != NULL) {
-                FILE *output = fopen(options->output, "wb");
-                if (output == NULL) {
-                    return 3;
+                err = ps_trace_write_jsonl(options->output);
+                if (err != PS_OK) {
+                    return err == PS_ERR_IO ? 3 : 1;
                 }
-                if (ps_trace_size() != 0U) {
-                    ps_trace_event_t events[4096];
-                    size_t count = 0U;
-                    if (ps_trace_copy(events, 4096U, &count) == PS_OK) {
-                        (void)fwrite(events, sizeof(events[0]), count, output);
-                    }
-                }
-                fclose(output);
             }
             return 0;
         }
