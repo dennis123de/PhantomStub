@@ -72,7 +72,7 @@ int main(void) {
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect_funcs,
                      _RESMGR_IO_NFUNCS, &io_funcs);
     io_funcs.read = hello_read;
-    iofunc_mount_init(&mount);
+    iofunc_mount_init(&mount, sizeof(mount));
     iofunc_attr_init(&attr, S_IFNAM | 0444, NULL, NULL);
     id = resmgr_attach(dpp, &resmgr_attr, HELLO_PATH, _FTYPE_ANY, 0,
                        &connect_funcs, &io_funcs, &attr);
