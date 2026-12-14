@@ -5,6 +5,6 @@
   "update_rate_hz": 10,
   "behavior": "constant",
   "behavior_config": {
-    "offset": 150.0
+    "offset": 50.0
   }
 }

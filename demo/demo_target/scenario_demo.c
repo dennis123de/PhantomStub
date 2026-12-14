@@ -11,7 +11,10 @@ int main(int argc, char **argv) {
     demo_target_t target;
     size_t count = 0U;
     size_t i;
+    size_t sample_count = 0U;
     size_t out_of_range = 0U;
+    size_t fault_events = 0U;
+    const char *fault_name = "";
     uint64_t seed;
     FILE *report;
     int report_failed;
@@ -45,10 +48,16 @@ int main(int argc, char **argv) {
     for (i = 0U; i < count; i++) {
         double sample;
         uint64_t elapsed_ms;
+        if (events[i].event_type == PS_TRACE_EVENT_FAULT) {
+            fault_events++;
+            fault_name = events[i].kind == NULL ? "unknown" : events[i].kind;
+            continue;
+        }
         if (events[i].event_type != 1 ||
             sizeof(sample) != sizeof(events[i].value)) {
             continue;
         }
+        sample_count++;
         memcpy(&sample, &events[i].value, sizeof(sample));
         if (sample < 0.0 || sample > 100.0) {
             out_of_range++;
@@ -63,9 +72,10 @@ int main(int argc, char **argv) {
                (unsigned long long)elapsed_ms, sample, (int)target.state,
                demo_target_output(&target));
     }
-    printf("scenario=%s seed=%llu samples=%llu final_state=%d output=%.3f\n",
+    printf("scenario=%s seed=%llu samples=%llu faults=%llu final_state=%d output=%.3f\n",
            argv[1], (unsigned long long)seed,
-           (unsigned long long)count, (int)target.state,
+           (unsigned long long)sample_count,
+           (unsigned long long)fault_events, (int)target.state,
            demo_target_output(&target));
     report = fopen(argv[3], "wb");
     if (report == NULL) {
@@ -78,11 +88,14 @@ int main(int argc, char **argv) {
                 "  \"scenario\": \"%s\",\n"
                 "  \"seed\": %llu,\n"
                 "  \"samples\": %llu,\n"
+                "  \"fault_events\": %llu,\n"
+                "  \"fault_kind\": \"%s\",\n"
                 "  \"out_of_range_samples\": %llu,\n"
                 "  \"final_state\": %d\n"
                 "}\n",
                 argv[1], (unsigned long long)seed,
-                (unsigned long long)count,
+                (unsigned long long)sample_count,
+                (unsigned long long)fault_events, fault_name,
                 (unsigned long long)out_of_range,
                 (int)target.state) < 0;
     if (fclose(report) != 0) {

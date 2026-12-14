@@ -1,6 +1,6 @@
 # Demo scenarios
 
-These scenarios drive the demo target with samples emitted by PhantomStub's scenario engine. `sensor_faulty.json` references a spec that repeatedly supplies an out-of-range value; `sensor_fixed.json` references the corrected in-range value. This demonstrates the target's range handling against deterministic modeled sensor input. It does not claim that a QNX device or every catalogued fault type was exercised.
+These scenarios drive the demo target with samples emitted by PhantomStub's scenario engine. `sensor_faulty.json` schedules an `out_of_range` fault over a nominal in-range sensor value; `sensor_fixed.json` uses the same seed and nominal value without the fault. The demo report records the fault event and target's range observations. It covers this fault type only; it does not claim that a QNX device or every catalogued fault type was exercised.
 
 ## Current host walkthrough
 
@@ -16,7 +16,7 @@ make host-test
 ./tools/run_demo_evidence.sh
 ```
 
-The demo runner accepts `<scenario> <trace.jsonl> <report.json>`. Its report covers modeled sensor-range observations; it does not report every PhantomStub fault kind. The evidence script captures the expected failing scenario, the fixed passing run, and two fixed-run traces, then compares traces and fixed-run reports byte-for-byte. The same script can be used with a QNX-built executable by setting `DEMO_BIN` to its path. Host execution does not demonstrate QNX behavior.
+The demo runner accepts `<scenario> <trace.jsonl> <report.json>`. Its report covers the scheduled `out_of_range` fault and resulting sensor-range observations; it does not report every PhantomStub fault kind. The evidence script captures the expected failing scenario, the fixed passing run, and two fixed-run traces, then compares traces and fixed-run reports byte-for-byte. The same script can be used with a QNX-built executable by setting `DEMO_BIN` to its path. Host execution does not demonstrate QNX behavior.
 
 ## One-minute presentation script
 
