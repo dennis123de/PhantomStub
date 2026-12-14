@@ -32,23 +32,29 @@ make qnx-hello-aarch64le
 make qnx-hello-x86_64
 ```
 
-Copy the matching binary to the QNX target, then run it in a terminal and keep
-it running:
+Copy the matching binary to the QNX target. Start it in the background and
+retain its PID:
 
 ```sh
-./phantom_hello_aarch64le
-# or ./phantom_hello_x86_64
+./phantom_hello_aarch64le > build/hello_server.log 2>&1 &
+PHANTOM_PID=$!
+# Use phantom_hello_x86_64 instead for the x86_64 build.
 ```
 
-From a second target terminal, verify the registered path and greeting:
+Verify that the resource path exists, read the greeting, then send SIGTERM and
+confirm a clean exit and path removal:
 
 ```sh
+test -e /dev/phantom_hello
 cat /dev/phantom_hello
+kill -TERM "$PHANTOM_PID"
+wait "$PHANTOM_PID"
+test ! -e /dev/phantom_hello
 ```
 
-The expected output is `Hello from PhantomStub resource manager`. Stop the
-smoke-test process with Ctrl-C after the check. Capture the build output and
-the `cat` output in files, then pass the latter to the evidence collector:
+The expected `cat` output is `Hello from PhantomStub resource manager`. Repeat
+with SIGINT if desired. Capture the build output and `cat` output in files,
+then pass the latter to the evidence collector:
 
 ```sh
 ./tools/collect_evidence.sh 5 build/hello_cat_output.txt
@@ -56,3 +62,35 @@ the `cat` output in files, then pass the latter to the evidence collector:
 
 Attach the archive to issue #5. This smoke test is a foreground process; clean
 signal-driven path detachment is covered separately by issue #15.
+
+## Issue #13: concurrent clients
+
+With the hello resource manager running, build the test client for the same
+target architecture:
+
+```sh
+make qnx-multiclient-aarch64le
+# or
+make qnx-multiclient-x86_64
+```
+
+Copy and run the matching `qnx_multiclient` binary on the target:
+
+```sh
+./qnx_multiclient_aarch64le > build/multiclient_output.txt 2>&1
+# or ./qnx_multiclient_x86_64 > build/multiclient_output.txt 2>&1
+```
+
+The client starts two threads. Each opens `/dev/phantom_hello`, reads the
+complete greeting through its own descriptor, and closes it. Both must finish
+with `PASS: two concurrent clients read independent full greetings`. The
+server's extended OCB also keeps a per-open read counter; the QNX iofunc layer
+provides per-OCB locking, while its default attribute locking protects shared
+resource attributes.
+
+Collect the captured client output and attach the resulting archive to issue
+#13:
+
+```sh
+./tools/collect_evidence.sh 13 build/multiclient_output.txt
+```

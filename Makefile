@@ -21,7 +21,7 @@ QNX_LIB_SRCS  := $(CORE_SRCS) $(QNX_SRCS) $(CJSON_SRCS) src/cli/cli.c
 
 TEST_SRCS := $(wildcard tests/unit/*.c)
 
-.PHONY: all host host-test qnx-aarch64le qnx-x86_64 qnx-hello-aarch64le qnx-hello-x86_64 clean help
+.PHONY: all host host-test qnx-aarch64le qnx-x86_64 qnx-hello-aarch64le qnx-hello-x86_64 qnx-multiclient-aarch64le qnx-multiclient-x86_64 clean help
 
 all: host
 
@@ -33,6 +33,8 @@ help:
 	@echo "  qnx-x86_64      Cross-compile for QNX SDP 8.0 x86_64 (qcc)"
 	@echo "  qnx-hello-aarch64le  Build the /dev/phantom_hello smoke test for aarch64le"
 	@echo "  qnx-hello-x86_64     Build the /dev/phantom_hello smoke test for x86_64"
+	@echo "  qnx-multiclient-aarch64le  Build the QNX concurrent-client check for aarch64le"
+	@echo "  qnx-multiclient-x86_64     Build the QNX concurrent-client check for x86_64"
 	@echo "  clean           Remove build directory"
 
 $(BUILD_DIR):
@@ -57,6 +59,12 @@ qnx-hello-aarch64le: $(BUILD_DIR)
 
 qnx-hello-x86_64: $(BUILD_DIR)
 	$(QCC) -Vgcc_ntox86_64 $(CFLAGS_QNX) src/qnx/hello_resmgr.c -o $(BUILD_DIR)/phantom_hello_x86_64
+
+qnx-multiclient-aarch64le: $(BUILD_DIR)
+	$(QCC) -Vgcc_ntoaarch64le $(CFLAGS_QNX) tools/qnx_multiclient.c -o $(BUILD_DIR)/qnx_multiclient_aarch64le -pthread
+
+qnx-multiclient-x86_64: $(BUILD_DIR)
+	$(QCC) -Vgcc_ntox86_64 $(CFLAGS_QNX) tools/qnx_multiclient.c -o $(BUILD_DIR)/qnx_multiclient_x86_64 -pthread
 
 clean:
 	rm -rf $(BUILD_DIR)
