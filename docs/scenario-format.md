@@ -30,6 +30,10 @@ Supported event kinds are `fault`, `state`, and `value`. Fault event actions
 use canonical names from `docs/fault-catalogue.md`. A state event action uses
 `init`, `ready`, `degraded`, or `failed`.
 
-Fault trigger fields may include `start_ns`, `duration_ns`, `call_count`,
-`probability`, and `state`. They are evaluated deterministically with the
+Currently, the scenario runner applies value faults `stuck_value`,
+`out_of_range`, and `corrupt_value` to generated samples. Other catalogued
+fault kinds are not yet supported as scenario timeline events and return an
+unsupported error instead of silently appearing to run. A value fault may
+include `duration_ns` and its kind-specific parameters. Its activation time is
+evaluated against the scenario timeline; corrupt-value behavior uses the
 scenario seed.

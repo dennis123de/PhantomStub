@@ -1,0 +1,16 @@
+{
+  "name": "sensor_out_of_range",
+  "seed": 4242,
+  "device": "demo/demo_scenarios/sensor_faulty_spec.json",
+  "duration_ns": 1000000000,
+  "step_ns": 100000000,
+  "timeline": [
+    {
+      "at_ns": 0,
+      "kind": "fault",
+      "action": "out_of_range",
+      "minimum_value": 0.0,
+      "maximum_value": 100.0
+    }
+  ]
+}

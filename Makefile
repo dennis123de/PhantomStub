@@ -21,7 +21,7 @@ QNX_LIB_SRCS  := $(CORE_SRCS) $(QNX_SRCS) $(CJSON_SRCS) src/cli/cli.c
 
 TEST_SRCS := $(wildcard tests/unit/*.c)
 
-.PHONY: all host host-test qnx-aarch64le qnx-x86_64 qnx-hello-aarch64le qnx-hello-x86_64 qnx-multiclient-aarch64le qnx-multiclient-x86_64 clean help
+.PHONY: all host host-test qnx-aarch64le qnx-x86_64 qnx-hello-aarch64le qnx-hello-x86_64 qnx-multiclient-aarch64le qnx-multiclient-x86_64 qnx-demo-aarch64le qnx-demo-x86_64 clean help
 
 all: host
 
@@ -35,6 +35,8 @@ help:
 	@echo "  qnx-hello-x86_64     Build the /dev/phantom_hello smoke test for x86_64"
 	@echo "  qnx-multiclient-aarch64le  Build the QNX concurrent-client check for aarch64le"
 	@echo "  qnx-multiclient-x86_64     Build the QNX concurrent-client check for x86_64"
+	@echo "  qnx-demo-aarch64le Build the scenario-driven sensor demo for aarch64le"
+	@echo "  qnx-demo-x86_64    Build the scenario-driven sensor demo for x86_64"
 	@echo "  clean           Remove build directory"
 
 $(BUILD_DIR):
@@ -43,6 +45,7 @@ $(BUILD_DIR):
 host: $(BUILD_DIR)
 	$(CC_HOST) $(CFLAGS_HOST) $(HOST_LIB_SRCS) $(CLI_SRCS) -o $(BUILD_DIR)/phantomstub -lm
 	$(CC_HOST) $(CFLAGS_HOST) demo/demo_target/demo_target.c demo/demo_target/main.c -o $(BUILD_DIR)/demo_target -lm
+	$(CC_HOST) $(CFLAGS_HOST) $(CORE_SRCS) $(MOCK_SRCS) $(CJSON_SRCS) demo/demo_target/demo_target.c demo/demo_target/scenario_demo.c -o $(BUILD_DIR)/demo_scenario -lm
 
 host-test: $(BUILD_DIR)
 	$(CC_HOST) $(CFLAGS_HOST) $(HOST_LIB_SRCS) $(TEST_SRCS) demo/demo_target/demo_target.c -o $(BUILD_DIR)/phantomstub_tests -lm
@@ -65,6 +68,12 @@ qnx-multiclient-aarch64le: $(BUILD_DIR)
 
 qnx-multiclient-x86_64: $(BUILD_DIR)
 	$(QCC) -Vgcc_ntox86_64 $(CFLAGS_QNX) tools/qnx_multiclient.c -o $(BUILD_DIR)/qnx_multiclient_x86_64 -pthread
+
+qnx-demo-aarch64le: $(BUILD_DIR)
+	$(QCC) -Vgcc_ntoaarch64le $(CFLAGS_QNX) $(QNX_LIB_SRCS) demo/demo_target/demo_target.c demo/demo_target/scenario_demo.c -o $(BUILD_DIR)/demo_scenario_aarch64le -lm
+
+qnx-demo-x86_64: $(BUILD_DIR)
+	$(QCC) -Vgcc_ntox86_64 $(CFLAGS_QNX) $(QNX_LIB_SRCS) demo/demo_target/demo_target.c demo/demo_target/scenario_demo.c -o $(BUILD_DIR)/demo_scenario_x86_64 -lm
 
 clean:
 	rm -rf $(BUILD_DIR)
