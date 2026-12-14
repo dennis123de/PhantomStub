@@ -1,4 +1,5 @@
 #include "demo_target.h"
+#include "phantomstub/faults.h"
 #include "phantomstub/scenario.h"
 #include "phantomstub/trace.h"
 
@@ -14,7 +15,8 @@ int main(int argc, char **argv) {
     size_t sample_count = 0U;
     size_t out_of_range = 0U;
     size_t fault_events = 0U;
-    const char *fault_name = "";
+    size_t fault_counts[PS_FAULT_EVENT_DROP + 1] = {0U};
+    size_t exercised_faults = 0U;
     uint64_t seed;
     FILE *report;
     int report_failed;
@@ -50,7 +52,10 @@ int main(int argc, char **argv) {
         uint64_t elapsed_ms;
         if (events[i].event_type == PS_TRACE_EVENT_FAULT) {
             fault_events++;
-            fault_name = events[i].kind == NULL ? "unknown" : events[i].kind;
+            if (events[i].value > PS_FAULT_NONE &&
+                events[i].value <= PS_FAULT_EVENT_DROP) {
+                fault_counts[events[i].value]++;
+            }
             continue;
         }
         if (events[i].event_type != 1 ||
@@ -77,6 +82,11 @@ int main(int argc, char **argv) {
            (unsigned long long)sample_count,
            (unsigned long long)fault_events, (int)target.state,
            demo_target_output(&target));
+    for (i = 1U; i <= PS_FAULT_EVENT_DROP; i++) {
+        if (fault_counts[i] != 0U) {
+            exercised_faults++;
+        }
+    }
     report = fopen(argv[3], "wb");
     if (report == NULL) {
         perror("open report");
@@ -89,15 +99,30 @@ int main(int argc, char **argv) {
                 "  \"seed\": %llu,\n"
                 "  \"samples\": %llu,\n"
                 "  \"fault_events\": %llu,\n"
-                "  \"fault_kind\": \"%s\",\n"
+                "  \"catalogued_faults\": %d,\n"
+                "  \"exercised_faults\": %llu,\n"
                 "  \"out_of_range_samples\": %llu,\n"
-                "  \"final_state\": %d\n"
-                "}\n",
+                "  \"final_state\": %d,\n"
+                "  \"fault_coverage\": [",
                 argv[1], (unsigned long long)seed,
                 (unsigned long long)sample_count,
-                (unsigned long long)fault_events, fault_name,
+                (unsigned long long)fault_events,
+                (int)PS_FAULT_EVENT_DROP,
+                (unsigned long long)exercised_faults,
                 (unsigned long long)out_of_range,
                 (int)target.state) < 0;
+    for (i = 1U; !report_failed && i <= PS_FAULT_EVENT_DROP; i++) {
+        if (fprintf(report,
+                    "%s{\"kind\":\"%s\",\"trigger_count\":%llu}",
+                    i == 1U ? "" : ",",
+                    ps_fault_kind_name((ps_fault_kind_t)i),
+                    (unsigned long long)fault_counts[i]) < 0) {
+            report_failed = 1;
+        }
+    }
+    if (!report_failed && fprintf(report, "]\n}\n") < 0) {
+        report_failed = 1;
+    }
     if (fclose(report) != 0) {
         report_failed = 1;
     }

@@ -16,7 +16,7 @@ make host-test
 ./tools/run_demo_evidence.sh
 ```
 
-The demo runner accepts `<scenario> <trace.jsonl> <report.json>`. Its report covers the scheduled `out_of_range` fault and resulting sensor-range observations; it does not report every PhantomStub fault kind. The evidence script captures the expected failing scenario, the fixed passing run, and two fixed-run traces, then compares traces and fixed-run reports byte-for-byte. The same script can be used with a QNX-built executable by setting `DEMO_BIN` to its path. Host execution does not demonstrate QNX behavior.
+The demo runner accepts `<scenario> <trace.jsonl> <report.json>`. Its report lists all 11 catalogued fault kinds and trigger counts; this demo exercises only `out_of_range`. The evidence script captures the expected failing scenario, the fixed passing run, and two fixed-run traces, then compares traces and fixed-run reports byte-for-byte. The same script can be used with a QNX-built executable by setting `DEMO_BIN` to its path. Host execution does not demonstrate QNX behavior.
 
 ## One-minute presentation script
 

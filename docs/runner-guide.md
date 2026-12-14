@@ -131,6 +131,7 @@ byte-for-byte. Package all run logs, reports, traces, and the scenario summary:
   build/demo_evidence/determinism_report.json
 ```
 
-The demo coverage JSON is scoped to the sensor-range behavior shown here. It
-does not establish coverage for all catalogued fault types. QNX execution and
-the full fault-coverage report remain required before #39 can be closed.
+The demo coverage JSON lists all catalogued fault types and their observed
+trigger counts; only `out_of_range` is exercised by this demo. It does not
+establish runtime coverage for every type. QNX execution and any additional
+fault scenarios required by the team remain outstanding before #39 can close.
