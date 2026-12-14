@@ -1,0 +1,7 @@
+{
+  "name": "sensor_out_of_range",
+  "seed": 4242,
+  "device": "demo/demo_scenarios/sensor_faulty_spec.json",
+  "duration_ns": 1000000000,
+  "step_ns": 100000000
+}

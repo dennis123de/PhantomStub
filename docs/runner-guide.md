@@ -94,3 +94,43 @@ Collect the captured client output and attach the resulting archive to issue
 ```sh
 ./tools/collect_evidence.sh 13 build/multiclient_output.txt
 ```
+
+## Issue #39: demo and determinism evidence
+
+Build the full application and the scenario-driven demo for the target
+architecture:
+
+```sh
+make qnx-aarch64le qnx-demo-aarch64le
+# or
+make qnx-x86_64 qnx-demo-x86_64
+```
+
+On the matching QNX SDP 8.0 target, run the evidence script with the matching
+demo executable:
+
+```sh
+DEMO_BIN=./build/demo_scenario_aarch64le ./tools/run_demo_evidence.sh build/demo_evidence
+# or use demo_scenario_x86_64
+```
+
+The script requires the modeled out-of-range run to exit 1, captures the fixed
+passing run, and checks that two same-seed passing traces and reports match
+byte-for-byte. Package all run logs, reports, traces, and the scenario summary:
+
+```sh
+./tools/collect_evidence.sh 39 \
+  build/demo_evidence/failing_run.txt \
+  build/demo_evidence/failing_report.json \
+  build/demo_evidence/failing_trace.jsonl \
+  build/demo_evidence/fixed_run.txt \
+  build/demo_evidence/fixed_report.json \
+  build/demo_evidence/passing_trace_1.jsonl \
+  build/demo_evidence/passing_trace_2.jsonl \
+  build/demo_evidence/determinism_run.txt \
+  build/demo_evidence/determinism_report.json
+```
+
+The demo coverage JSON is scoped to the sensor-range behavior shown here. It
+does not establish coverage for all catalogued fault types. QNX execution and
+the full fault-coverage report remain required before #39 can be closed.

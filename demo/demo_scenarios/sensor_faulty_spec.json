@@ -1,0 +1,10 @@
+{
+  "name": "demo_sensor",
+  "path": "/dev/demo_sensor",
+  "kind": "resmgr",
+  "update_rate_hz": 10,
+  "behavior": "constant",
+  "behavior_config": {
+    "offset": 150.0
+  }
+}
