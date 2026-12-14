@@ -32,23 +32,29 @@ make qnx-hello-aarch64le
 make qnx-hello-x86_64
 ```
 
-Copy the matching binary to the QNX target, then run it in a terminal and keep
-it running:
+Copy the matching binary to the QNX target. Start it in the background and
+retain its PID:
 
 ```sh
-./phantom_hello_aarch64le
-# or ./phantom_hello_x86_64
+./phantom_hello_aarch64le > build/hello_server.log 2>&1 &
+PHANTOM_PID=$!
+# Use phantom_hello_x86_64 instead for the x86_64 build.
 ```
 
-From a second target terminal, verify the registered path and greeting:
+Verify that the resource path exists, read the greeting, then send SIGTERM and
+confirm a clean exit and path removal:
 
 ```sh
+test -e /dev/phantom_hello
 cat /dev/phantom_hello
+kill -TERM "$PHANTOM_PID"
+wait "$PHANTOM_PID"
+test ! -e /dev/phantom_hello
 ```
 
-The expected output is `Hello from PhantomStub resource manager`. Stop the
-smoke-test process with Ctrl-C after the check. Capture the build output and
-the `cat` output in files, then pass the latter to the evidence collector:
+The expected `cat` output is `Hello from PhantomStub resource manager`. Repeat
+with SIGINT if desired. Capture the build output and `cat` output in files,
+then pass the latter to the evidence collector:
 
 ```sh
 ./tools/collect_evidence.sh 5 build/hello_cat_output.txt
