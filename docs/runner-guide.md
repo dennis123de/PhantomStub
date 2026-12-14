@@ -115,23 +115,19 @@ DEMO_BIN=./build/demo_scenario_aarch64le ./tools/run_demo_evidence.sh build/demo
 ```
 
 The script requires the modeled out-of-range run to exit 1, captures the fixed
-passing run, and checks that two same-seed passing traces and reports match
-byte-for-byte. Package all run logs, reports, traces, and the scenario summary:
+passing run plus stuck-value and corrupt-value runs, and checks that two
+same-seed passing traces and reports match byte-for-byte. Package all run logs,
+reports, traces, and the scenario summary:
 
 ```sh
 ./tools/collect_evidence.sh 39 \
   build/demo_evidence/failing_run.txt \
   build/demo_evidence/failing_report.json \
-  build/demo_evidence/failing_trace.jsonl \
-  build/demo_evidence/fixed_run.txt \
-  build/demo_evidence/fixed_report.json \
-  build/demo_evidence/passing_trace_1.jsonl \
-  build/demo_evidence/passing_trace_2.jsonl \
-  build/demo_evidence/determinism_run.txt \
-  build/demo_evidence/determinism_report.json
+  build/demo_evidence/*
 ```
 
 The demo coverage JSON lists all catalogued fault types and their observed
-trigger counts; only `out_of_range` is exercised by this demo. It does not
-establish runtime coverage for every type. QNX execution and any additional
-fault scenarios required by the team remain outstanding before #39 can close.
+trigger counts; the demo exercises `out_of_range`, `stuck_value`, and
+`corrupt_value`. It does not establish runtime coverage for the transport,
+availability, pulse, or event fault types. QNX execution remains outstanding
+before #39 can close.

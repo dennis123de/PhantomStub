@@ -16,7 +16,7 @@ make host-test
 ./tools/run_demo_evidence.sh
 ```
 
-The demo runner accepts `<scenario> <trace.jsonl> <report.json>`. Its report lists all 11 catalogued fault kinds and trigger counts; this demo exercises only `out_of_range`. The evidence script captures the expected failing scenario, the fixed passing run, and two fixed-run traces, then compares traces and fixed-run reports byte-for-byte. The same script can be used with a QNX-built executable by setting `DEMO_BIN` to its path. Host execution does not demonstrate QNX behavior.
+The demo runner accepts `<scenario> <trace.jsonl> <report.json>`. Its report lists all 11 catalogued fault kinds and trigger counts. The evidence script runs `out_of_range`, `stuck_value`, and `corrupt_value`, captures the failing and passing cases, then compares two same-seed passing traces and reports byte-for-byte. The same script can be used with a QNX-built executable by setting `DEMO_BIN` to its path. Host execution does not demonstrate QNX behavior.
 
 ## One-minute presentation script
 
@@ -25,4 +25,4 @@ The demo runner accepts `<scenario> <trace.jsonl> <report.json>`. Its report lis
 3. **Show the modeled failure:** Run `./build/demo_scenario demo/demo_scenarios/sensor_faulty.json build/failing_trace.jsonl build/failing_report.json`. The process exits 1 after reporting degraded state for out-of-range samples.
 4. **Show the fix:** Run `./build/demo_scenario demo/demo_scenarios/sensor_fixed.json build/fixed_trace.jsonl build/fixed_report.json`. The target remains normal.
 5. **Show repeatability:** Run `./tools/run_demo_evidence.sh`; it repeats the fixed scenario with the same seed and compares traces byte-for-byte.
-6. **Close with limits:** State that this demo covers modeled sensor range handling. QNX behavior and other fault types require separate verification.
+6. **Close with limits:** State that this demo covers three modeled value faults. Transport, device availability, pulse, and event faults require separate scenario and integration verification.
