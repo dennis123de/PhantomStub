@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -e
 
 DEMO_BIN="${DEMO_BIN:-./build/demo_scenario}"
 OUT_DIR="${1:-build/demo_evidence}"

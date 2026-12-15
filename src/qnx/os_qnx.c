@@ -1,6 +1,7 @@
 /* QNX SDP 8.0 OS wrapper stub.
  * Verified only by QNX Runner on QNX SDP 8.0.
  */
+#define _POSIX_C_SOURCE 200112L
 #include "phantomstub/os.h"
 #include <time.h>
 
