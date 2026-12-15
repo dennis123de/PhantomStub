@@ -1,43 +1,46 @@
 /* Minimal QNX resource-manager smoke test for issue #5. */
+#define _POSIX_C_SOURCE 200112L
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#define IOFUNC_OCB_T struct hello_ocb
-#include <sys/iofunc.h>
-#include <sys/neutrino.h>
-#include <sys/dispatch.h>
-#include <sys/resmgr.h>
+#include <unistd.h>
 #include <stdint.h>
-
-#define HELLO_PATH "/dev/phantom_hello"
-#define HELLO_TEXT "Hello from PhantomStub resource manager\n"
-
+#include <sys/iofunc.h>
 struct hello_ocb {
     iofunc_ocb_t base;
     uint64_t read_count;
     uint32_t private_flags;
 };
+typedef struct hello_ocb hello_ocb_t;
+#undef IOFUNC_OCB_T
+#define IOFUNC_OCB_T hello_ocb_t
+#include <sys/neutrino.h>
+#include <sys/dispatch.h>
+#include <sys/resmgr.h>
+
+#define HELLO_PATH "/dev/phantom_hello"
+#define HELLO_TEXT "Hello from PhantomStub resource manager\n"
 
 static resmgr_connect_funcs_t connect_funcs;
 static resmgr_io_funcs_t io_funcs;
 static iofunc_attr_t attr;
-static iofunc_mount_t mount;
+static iofunc_mount_t mount_point;
 static iofunc_funcs_t mount_funcs;
 static volatile sig_atomic_t shutdown_requested;
 
-static IOFUNC_OCB_T *hello_ocb_calloc(resmgr_context_t *ctp,
-                                      IOFUNC_ATTR_T *device_attr) {
-    IOFUNC_OCB_T *ocb;
+static iofunc_ocb_t *hello_ocb_calloc(resmgr_context_t *ctp,
+                                      iofunc_attr_t *device_attr) {
+    hello_ocb_t *ocb;
     (void)ctp;
     (void)device_attr;
-    ocb = (IOFUNC_OCB_T *)calloc(1U, sizeof(*ocb));
-    return ocb;
+    ocb = (hello_ocb_t *)calloc(1U, sizeof(*ocb));
+    return &ocb->base;
 }
 
-static void hello_ocb_free(IOFUNC_OCB_T *ocb) {
-    free(ocb);
+static void hello_ocb_free(iofunc_ocb_t *ocb) {
+    free((hello_ocb_t *)ocb);
 }
 
 static void request_shutdown(int signal_number) {
@@ -54,17 +57,17 @@ static int hello_read(resmgr_context_t *ctp, io_read_t *msg,
     IOFUNC_OCB_T *client_ocb = (IOFUNC_OCB_T *)ocb;
     int status;
 
-    status = iofunc_read_verify(ctp, msg, ocb, NULL);
+    status = iofunc_read_verify(ctp, msg, &client_ocb->base, NULL);
     if (status != EOK) {
         return status;
     }
     if ((msg->i.xtype & _IO_XTYPE_MASK) != _IO_XTYPE_NONE) {
         return ENOSYS;
     }
-    if (ocb->offset < 0) {
+    if (client_ocb->base.offset < 0) {
         return EINVAL;
     }
-    offset = (size_t)ocb->offset;
+    offset = (size_t)client_ocb->base.offset;
     requested = (size_t)_IO_READ_GET_NBYTES(msg);
     remaining = offset < length ? length - offset : 0U;
     if (remaining > requested) {
@@ -79,8 +82,8 @@ static int hello_read(resmgr_context_t *ctp, io_read_t *msg,
     if (status == -1) {
         return errno;
     }
-    ocb->attr->flags |= IOFUNC_ATTR_ATIME | IOFUNC_ATTR_DIRTY_TIME;
-    ocb->offset += (off_t)remaining;
+    client_ocb->base.attr->flags |= IOFUNC_ATTR_ATIME | IOFUNC_ATTR_DIRTY_TIME;
+    client_ocb->base.offset += (off_t)remaining;
     client_ocb->read_count++;
     return _RESMGR_NOREPLY;
 }
@@ -113,13 +116,13 @@ int main(void) {
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect_funcs,
                      _RESMGR_IO_NFUNCS, &io_funcs);
     io_funcs.read = hello_read;
-    iofunc_mount_init(&mount, sizeof(mount));
+    iofunc_mount_init(&mount_point, sizeof(mount_point));
     mount_funcs.nfuncs = _IOFUNC_NFUNCS;
     mount_funcs.ocb_calloc = hello_ocb_calloc;
     mount_funcs.ocb_free = hello_ocb_free;
-    mount.funcs = &mount_funcs;
+    mount_point.funcs = &mount_funcs;
     iofunc_attr_init(&attr, S_IFNAM | 0444, NULL, NULL);
-    attr.mount = &mount;
+    attr.mount = &mount_point;
     id = resmgr_attach(dpp, &resmgr_attr, HELLO_PATH, _FTYPE_ANY, 0,
                        &connect_funcs, &io_funcs, &attr);
     if (id == -1) {

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Collects QNX Runner verification evidence and packages it for GitHub issue attachment.
 # Usage: ./tools/collect_evidence.sh <issue_number> [run_output] [report_json] [extra_artifact ...]
-set -eu
+set -e
 
 ISSUE_NUM="${1:-unknown}"
 SCENARIO_OUT="${2:-}"
